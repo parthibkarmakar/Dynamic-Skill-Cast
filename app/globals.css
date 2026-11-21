@@ -7,3 +7,34 @@
 .join-form{max-width:760px}.join-form input:first-child{flex:1.5}.join-form input:nth-child(2){max-width:160px}.analysis-insight{margin-top:12px;padding-top:10px;border-top:1px solid #f0f1f3}.analysis-insight b{display:block;font-size:9px;color:#657080}.analysis-insight p{font-size:10px;line-height:1.55;color:#858c96;margin:5px 0 0}.batch-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.batch-card{background:#fafbfc;border:1px solid #eceef2;border-radius:13px;padding:15px}.batch-card>span{font-size:8px;letter-spacing:.13em;color:#9aa1ab;font-weight:750}.batch-card>strong{display:block;font-size:26px;letter-spacing:-.06em;margin:9px 0 3px}.batch-card>small{display:block;font-size:9px;color:#838b96}.batch-track{height:4px;background:#e9edf2;border-radius:9px;overflow:hidden;margin-top:12px}.batch-track i{height:100%;display:block;background:#7ea3e5;border-radius:9px}@media(max-width:760px){.batch-grid{grid-template-columns:1fr 1fr}.join-form input:nth-child(2){max-width:none}}
 
 .join-consent-form{max-width:820px}.consent-check{display:flex;align-items:flex-start;gap:9px;color:#7a828d;font-size:10px;line-height:1.6;max-width:760px}.consent-check input{width:14px;height:14px;flex:0 0 14px;margin:1px 0 0;accent-color:#3168cf}.institution-banner>div:nth-child(2){flex:1;min-width:0}.institution-banner .button{margin-left:auto}
+/* Fix: Keep repository descriptions from disturbing row layout */
+.repo-list {
+  width: 100%;
+  min-width: 0;
+}
+
+.repo-row {
+  width: 100%;
+  min-width: 0;
+}
+
+.repo-main {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.repo-main p {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-row > .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
