@@ -19,12 +19,17 @@ export async function GET(request: Request) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, account_status")
+    .select("role, account_status, is_suspended")
     .eq("id", user.id)
     .single();
 
   if (profile?.role !== "student") {
     return NextResponse.redirect(new URL("/", request.url));
+  }
+  if (profile.is_suspended) {
+    return NextResponse.redirect(
+      new URL("/account-suspended", request.url)
+    );
   }
 
   if (profile.account_status !== "approved") {

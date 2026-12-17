@@ -9,6 +9,7 @@ export default async function RecruiterDashboard() {
   const { user, profile } = await getCurrentProfile(session);
   if (!user) redirect("/login");
   if (!profile) redirect("/signup");
+  if (profile.is_suspended) redirect("/account-suspended");
   if (profile.account_status !== "approved") redirect("/pending");
   if (profile.role !== "recruiter") redirect(profile.role === "college" ? "/college/dashboard" : "/student/dashboard");
 

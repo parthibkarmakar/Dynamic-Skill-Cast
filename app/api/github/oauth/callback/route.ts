@@ -77,7 +77,7 @@ export async function GET(request: Request) {
     // 4. Verify Student account permissions
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("role, account_status")
+      .select("role, account_status, is_suspended")
       .eq("id", user.id)
       .single();
 
@@ -87,6 +87,18 @@ export async function GET(request: Request) {
       });
 
       return redirect("profile_error");
+    }
+    if (profile.is_suspended) {
+      console.error("DSC GitHub OAuth: Suspended account denied.");
+
+      const response = NextResponse.redirect(
+        new URL("/account-suspended", url.origin)
+      );
+
+      response.cookies.delete("dsc_github_oauth_state");
+      response.cookies.delete("dsc_github_oauth_verifier");
+
+      return response;
     }
 
     if (

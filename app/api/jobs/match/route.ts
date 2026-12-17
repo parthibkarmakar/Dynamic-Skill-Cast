@@ -14,8 +14,12 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
     const { data: profile } = await session.from("profiles")
-      .select("role,account_status").eq("id", user.id).single();
-    if (profile?.role !== "recruiter" || profile.account_status !== "approved") {
+      .select("role,account_status,is_suspended").eq("id", user.id).single();
+    if (
+      profile?.role !== "recruiter" ||
+      profile.account_status !== "approved" ||
+      profile.is_suspended
+    ) {
       return NextResponse.json({ error: "Approved recruiter access is required." }, { status: 403 });
     }
 
@@ -34,7 +38,10 @@ export async function POST(request: Request) {
     // Only approved students who explicitly made their profile public are candidate matches.
     const { data: profiles, error: profileError } = await admin.from("profiles")
       .select("id,full_name,headline")
-      .eq("role", "student").eq("account_status", "approved").eq("is_profile_public", true)
+      .eq("role", "student")
+      .eq("account_status", "approved")
+      .eq("is_profile_public", true)
+      .eq("is_suspended", false)
       .limit(40);
     if (profileError) throw profileError;
     const studentIds = (profiles || []).map((item) => item.id);
