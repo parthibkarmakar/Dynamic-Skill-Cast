@@ -306,3 +306,214 @@
     flex: 1;
   }
 }
+
+
+/* Keep administrator login typography consistent with DSC */
+.form-stack label,
+.form-stack input,
+.form-stack button {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
+/* Match input text and placeholder typography */
+.form-stack input {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.form-stack input::placeholder {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  opacity: 0.65;
+}
+
+/* Keep button typography consistent */
+.form-stack button {
+  font-size: inherit;
+}
+
+/* Administrator login — match the standard DSC login form */
+.admin-login-form {
+  width: 100%;
+  gap: 20px;
+  font-family: inherit;
+}
+
+.admin-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-form-field label {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #252525;
+}
+
+.admin-form-field input {
+  width: 100%;
+  height: 51px;
+  box-sizing: border-box;
+  padding: 0 15px;
+  border: 1px solid #e3e6e9;
+  border-radius: 12px;
+  background: #fbfcfd;
+  color: #171717;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.admin-form-field input::placeholder {
+  color: #b7b9bd;
+  opacity: 1;
+}
+
+.admin-form-field input:focus {
+  border-color: #a6a6a6;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
+}
+
+.admin-login-form button {
+  width: 100%;
+  min-height: 55px;
+  border: none;
+  border-radius: 15px;
+  background: #171719;
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.10);
+  transition: background 0.2s;
+}
+
+.admin-login-form button:hover {
+  background: #303034;
+}
+
+.admin-login-form button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.admin-sidebar-upcoming {
+  margin-top: 30px;
+  padding: 20px 0 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.admin-sidebar-upcoming-title {
+  margin: 0 0 14px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #9299a5;
+}
+
+.admin-sidebar-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-sidebar-upcoming-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9299a5;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.admin-sidebar-upcoming-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #9299a5;
+}
+
+.admin-sidebar-coming-next {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.admin-sidebar-coming-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 49px;
+  padding: 0 16px;
+  color: #9299a3;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: default;
+}
+
+.admin-sidebar-coming-item > span:first-child {
+  width: 16px;
+  text-align: center;
+  font-size: 15px;
+  color: #9299a3;
+}
+
+.admin-sidebar-coming-item:hover {
+  background: transparent;
+}
+
+.admin-sidebar-section .admin-sidebar-label {
+  margin: 25px 0 12px;
+  padding: 0 11px;
+  color: #9aa0a9;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+/* Admin sidebar - Coming Next section */
+
+.admin-sidebar-upcoming {
+  margin-top: 25px;
+}
+
+.admin-sidebar-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.admin-sidebar-upcoming-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 49px;
+  padding: 0 16px;
+  color: #9299a3;
+  font-size: 12px;
+  font-weight: 400;
+  cursor: default;
+}
+
+.admin-sidebar-upcoming-item .side-icon {
+  width: 16px;
+  text-align: center;
+  font-size: 15px;
+  color: #9299a3;
+  flex-shrink: 0;
+}
+
+.admin-sidebar-upcoming-item:hover {
+  background: transparent;
+}
