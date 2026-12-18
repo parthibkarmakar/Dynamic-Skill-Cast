@@ -517,3 +517,626 @@
 .admin-sidebar-upcoming-item:hover {
   background: transparent;
 }
+.job-actions-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.job-actions-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.job-actions-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.job-actions-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 170px;
+  padding: 6px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.job-actions-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #20242b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.job-actions-dropdown button:hover {
+  background: #f3f4f6;
+}
+
+.job-actions-dropdown button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.job-actions-dropdown .delete-job-action {
+  color: #dc2626;
+}
+
+/* =========================================
+   RECRUITER JOB ROW - LAYOUT FIX
+========================================= */
+
+/* Keep job information and actions in separate columns */
+.simple-row {
+  min-width: 0;
+  gap: 12px;
+}
+
+/* Allow long job descriptions to shrink */
+.simple-row .job-info {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.simple-row .job-info b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.simple-row .job-info p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keep status, Find Matches and three-dot menu on one line */
+.simple-row .role-row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Prevent Find Matches text from wrapping */
+.simple-row .role-row-actions > .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-width: max-content;
+}
+
+/* Three-dot menu */
+.job-actions-menu {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+}
+
+.job-actions-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e8ed;
+  border-radius: 11px;
+  background: #fff;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  color: #30353c;
+  transition: background .15s, border-color .15s;
+}
+
+.job-actions-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.job-actions-menu > summary:hover {
+  background: #f5f7fa;
+  border-color: #cfd5df;
+}
+
+.job-actions-menu[open] > summary {
+  background: #f1f4f8;
+  border-color: #cfd5df;
+}
+
+.job-actions-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  z-index: 100;
+  width: 185px;
+  padding: 6px;
+  display: grid;
+  gap: 3px;
+  background: #fff;
+  border: 1px solid #e7e9ee;
+  border-radius: 12px;
+  box-shadow: 0 14px 35px rgba(20, 25, 35, .14);
+}
+
+.job-actions-dropdown button {
+  width: 100%;
+  min-height: 39px;
+  display: flex;
+  align-items: center;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #30353c;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.job-actions-dropdown button:hover {
+  background: #f3f5f8;
+}
+
+.job-actions-dropdown button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.job-actions-dropdown .delete-job-action {
+  color: #dc2626;
+}
+
+.job-actions-dropdown .delete-job-action:hover {
+  background: #fff1f0;
+}
+
+/* Smaller screens: allow horizontal scrolling instead of
+   breaking the action buttons into multiple rows */
+@media (max-width: 900px) {
+  .simple-row {
+    align-items: flex-start;
+  }
+
+  .simple-row .role-row-actions {
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================
+   DSC ADMIN — PLATFORM NETWORK UI POLISH
+========================================== */
+
+/* Give the network directory more breathing room */
+#network {
+  padding: 28px;
+}
+
+#network > .card-heading {
+  margin-bottom: 28px;
+}
+
+#network .network-admin-section {
+  margin-top: 30px;
+  padding-top: 25px;
+  border-top: 1px solid #edf0f3;
+}
+
+#network .network-admin-section .card-heading {
+  margin-bottom: 18px;
+  min-height: auto;
+}
+
+#network .network-admin-section .card-heading h2 {
+  font-size: 19px;
+  margin-top: 9px;
+}
+
+#network .network-admin-section .card-heading p {
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* Table container */
+#network .table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e9edf2;
+  border-radius: 13px;
+  background: #fff;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd2dc #f5f6f8;
+}
+
+/* Consistent table layout */
+#network table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+/* Table headers */
+#network table th {
+  padding: 15px 16px;
+  background: #f7f8fa;
+  color: #737c89;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .045em;
+  white-space: nowrap;
+  border-bottom: 1px solid #e9edf2;
+}
+
+/* Table data */
+#network table td {
+  padding: 16px;
+  color: #515b68;
+  font-size: 11px;
+  line-height: 1.6;
+  vertical-align: middle;
+  border-bottom: 1px solid #eff1f4;
+}
+
+/* Last row */
+#network table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Hover effect */
+#network table tbody tr {
+  transition: background .15s ease;
+}
+
+#network table tbody tr:hover {
+  background: #f8faff;
+}
+
+/* Stronger primary text */
+#network table td b {
+  color: #252b34;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Secondary text */
+#network table td small {
+  display: block;
+  margin-top: 5px;
+  color: #8d96a3;
+  font-size: 10px;
+}
+
+/* Prevent long email addresses from expanding columns */
+#network table td {
+  overflow-wrap: anywhere;
+}
+
+/* Make the account status easier to scan */
+#network table td:last-child {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* Improve platform statistics spacing */
+#network > .stats-grid {
+  margin-top: 22px;
+  margin-bottom: 28px;
+  gap: 14px;
+}
+
+#network > .stats-grid .stat-card {
+  min-height: 125px;
+  padding: 19px;
+  border-radius: 15px;
+}
+
+/* Empty directory message */
+#network .empty-state {
+  margin-top: 12px;
+  padding: 30px 18px;
+  background: #fafbfd;
+}
+
+/* Smooth anchor navigation */
+#network,
+#approvals,
+#users {
+  scroll-margin-top: 24px;
+}
+
+/* Responsive table layout */
+@media (max-width: 900px) {
+  #network {
+    padding: 20px;
+  }
+
+  #network .network-admin-section {
+    margin-top: 25px;
+    padding-top: 22px;
+  }
+
+  #network table {
+    min-width: 780px;
+  }
+}
+
+@media (max-width: 600px) {
+  #network {
+    padding: 16px;
+  }
+
+  #network > .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #network > .stats-grid .stat-card {
+    min-height: 105px;
+  }
+
+  #network .network-admin-section {
+    margin-top: 22px;
+    padding-top: 19px;
+  }
+
+  #network .network-admin-section .card-heading h2 {
+    font-size: 17px;
+  }
+
+  #network table {
+    min-width: 720px;
+  }
+}
+/* =========================================
+   COLLEGE DASHBOARD — RECRUITER DIRECTORY
+========================================= */
+
+.recruiter-directory {
+  overflow: hidden;
+}
+
+.recruiter-directory-heading {
+  margin-bottom: 26px;
+}
+
+.recruiter-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.recruiter-profile-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e7e9ed;
+  border-radius: 16px;
+  background: #ffffff;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.recruiter-profile-card:hover {
+  border-color: #cbd2dc;
+  box-shadow: 0 10px 30px rgba(20, 30, 50, 0.06);
+  transform: translateY(-2px);
+}
+
+.recruiter-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.recruiter-avatar {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #eef1f5;
+  color: #252a32;
+  font-size: 21px;
+}
+
+.recruiter-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.recruiter-identity h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #20242b;
+}
+
+.recruiter-identity p {
+  margin: 5px 0 0;
+  color: #858b96;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.recruiter-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 30px;
+  background: #edf8f1;
+  color: #24784a;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.recruiter-active-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #35a66a;
+}
+
+.recruiter-summary {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 13px 15px;
+  border-radius: 11px;
+  background: #f6f7f9;
+}
+
+.recruiter-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recruiter-summary strong {
+  font-size: 21px;
+  color: #242933;
+}
+
+.recruiter-summary span {
+  color: #7d8490;
+  font-size: 11px;
+}
+
+.recruiter-jobs-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 11px;
+}
+
+.recruiter-jobs-heading h4 {
+  margin: 0;
+  color: #303640;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.recruiter-jobs-heading > span {
+  color: #858b96;
+  font-size: 11px;
+}
+
+.recruiter-jobs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recruiter-job-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #eceef1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.recruiter-job-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recruiter-job-top h4 {
+  margin: 0;
+  color: #282e38;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.recruiter-job-status {
+  flex-shrink: 0;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #edf8f1;
+  color: #24784a;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.recruiter-job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 9px;
+  color: #818895;
+  font-size: 11px;
+}
+
+.recruiter-job-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 11px;
+}
+
+.recruiter-job-skills span {
+  padding: 5px 8px;
+  border: 1px solid #e8ebef;
+  border-radius: 6px;
+  background: #f8f9fb;
+  color: #606875;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.recruiter-no-jobs {
+  padding: 13px;
+  border-radius: 9px;
+  background: #f7f8fa;
+  color: #858b96;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .recruiter-directory-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .recruiter-profile-card {
+    padding: 15px;
+  }
+
+  .recruiter-profile-header {
+    flex-wrap: wrap;
+  }
+
+  .recruiter-active-badge {
+    margin-left: auto;
+  }
+}

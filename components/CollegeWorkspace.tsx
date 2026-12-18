@@ -1,5 +1,549 @@
+
 "use client";
-import { useState } from "react"; import StatCard from "@/components/StatCard";
-export default function CollegeWorkspace({institution,students}:{institution:any;students:any[]}){const[name,setName]=useState("");const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[created,setCreated]=useState(institution);const batches=students.reduce((acc:any,s:any)=>{const key=String(s.batch_year||"Not set");if(!acc[key])acc[key]={year:key,count:0,scores:[]};acc[key].count+=1;if(s.avg_score)acc[key].scores.push(s.avg_score);return acc;},{} as Record<string,any>);const batchRows=Object.values(batches).map((b:any)=>({...b,average:b.scores.length?Math.round(b.scores.reduce((a:number,c:number)=>a+c,0)/b.scores.length):0})).sort((a:any,b:any)=>String(a.year).localeCompare(String(b.year)));const create=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{const r=await fetch("/api/institutions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Could not create institution.");setCreated(j.institution);}catch(e:any){setError(e.message);}finally{setBusy(false);}};
- return <div className="workspace-content"><div className="page-heading"><div><span className="eyebrow">COLLEGE / TPO WORKSPACE</span><h1>Build a clearer view of talent.</h1><p>Track student project evidence, technical strengths and readiness across your institution.</p></div><span className="status-pill"><i/> Approved workspace</span></div>{!created?<section className="content-card narrow-card"><span className="eyebrow">GET STARTED</span><h2>Create your institution workspace</h2><p>Set up your institution profile first. You'll receive an invite code to share with students.</p><form className="form-stack" onSubmit={create}><div className="field"><label>Institution name</label><input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Institute of Engineering & Management" required/></div>{error&&<p className="form-error">{error}</p>}<button className="button button-dark" disabled={busy}>{busy?"Creating…":"Create institution →"}</button></form></section>:<><div className="institution-hero"><div><span className="eyebrow eyebrow-light">INSTITUTION</span><h2>{created.name}</h2><p>Student cohort intelligence</p></div><div className="invite-code"><small>STUDENT INVITE CODE</small><strong>{created.invite_code}</strong><button onClick={()=>navigator.clipboard.writeText(created.invite_code)}>Copy code</button></div></div><div className="stats-grid"><StatCard label="Enrolled students" value={students.length} caption="Students joined using your code" glyph="♧"/><StatCard label="Analysed projects" value={students.reduce((n,s)=>n+(s.analysis_count||0),0)} caption="Repository assessments" glyph="⌘"/><StatCard label="Average readiness" value={students.length?`${Math.round(students.reduce((n,s)=>n+(s.avg_score||0),0)/students.length)}/100`:"—"} caption="Across enrolled students" glyph="◈"/></div><section className="content-card" id="insights"><div className="card-heading"><div><span className="eyebrow">BATCH-WISE INSIGHTS</span><h2>Readiness by graduating batch</h2><p>Student-selected repository assessments, grouped by expected graduation year.</p></div></div>{batchRows.length===0?<div className="empty-state">Batch insights will appear when students join your institution.</div>:<div className="batch-grid">{batchRows.map((b:any)=><article className="batch-card" key={b.year}><span>CLASS OF {b.year}</span><strong>{b.count}</strong><small>{b.average?`Average readiness ${b.average}/100`:"No assessments yet"}</small><div className="batch-track"><i style={{width:`${b.average}%`}}/></div></article>)}</div>}</section><section className="content-card" id="students"><div className="card-heading"><div><span className="eyebrow">STUDENT COHORT</span><h2>Student directory</h2><p>Invite students with your code. Students choose to join; they are not added automatically.</p></div></div>{students.length===0?<div className="empty-state">No students have joined yet. Share the invite code with your students.</div>:<div className="table-wrap"><table><thead><tr><th>Student</th><th>Projects assessed</th><th>Graduation batch</th><th>Avg. readiness</th><th>Joined</th></tr></thead><tbody>{students.map((s:any)=><tr key={s.id}><td><b>{s.full_name}</b><small>{s.email}</small></td><td>{s.analysis_count}</td><td>{s.batch_year||"—"}</td><td><span className="score-chip">{s.avg_score||0}/100</span></td><td>{new Date(s.joined_at).toLocaleDateString()}</td></tr>)}</tbody></table></div>}</section></>}</div>;
+
+import { useState } from "react";
+import StatCard from "@/components/StatCard";
+
+type RecruiterJob = {
+  id: string;
+  title: string;
+  requiredSkills: string[];
+  location?: string;
+  employmentType?: string;
+};
+
+type Recruiter = {
+  id: string;
+  name: string;
+  headline: string;
+  activeJobs: number;
+  hiringDomains: string[];
+  jobs: RecruiterJob[];
+};
+
+export default function CollegeWorkspace({
+  institution,
+  students: initialStudents,
+  recruiterDirectory = [],
+}: {
+  institution: any;
+  students: any[];
+  recruiterDirectory?: Recruiter[];
+}) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState(institution);
+  const [students, setStudents] = useState(initialStudents);
+  const [shortlistBusy, setShortlistBusy] = useState<string | null>(null);
+  const [shortlistMessage, setShortlistMessage] = useState("");
+
+  const shortlistedCount = students.filter(
+    (student) => student.is_shortlisted
+  ).length;
+
+  const batches = students.reduce((acc: any, student: any) => {
+    const key = String(student.batch_year || "Not set");
+
+    if (!acc[key]) {
+      acc[key] = {
+        year: key,
+        count: 0,
+        scores: [],
+      };
+    }
+
+    acc[key].count += 1;
+
+    if (student.avg_score) {
+      acc[key].scores.push(student.avg_score);
+    }
+
+    return acc;
+  }, {} as Record<string, any>);
+
+  const batchRows = Object.values(batches)
+    .map((batch: any) => ({
+      ...batch,
+      average: batch.scores.length
+        ? Math.round(
+            batch.scores.reduce(
+              (a: number, b: number) => a + b,
+              0
+            ) / batch.scores.length
+          )
+        : 0,
+    }))
+    .sort((a: any, b: any) =>
+      String(a.year).localeCompare(String(b.year))
+    );
+
+  // CREATE INSTITUTION
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/institutions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Could not create institution."
+        );
+      }
+
+      setCreated(result.institution);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // SHORTLIST / REMOVE SHORTLIST
+  const toggleShortlist = async (student: any) => {
+    const nextStatus = !student.is_shortlisted;
+
+    setShortlistBusy(student.id);
+    setShortlistMessage("");
+
+    try {
+      const response = await fetch(
+        "/api/college/students/shortlist",
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            studentId: student.id,
+            shortlisted: nextStatus,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Could not update shortlist."
+        );
+      }
+
+      setStudents((current) =>
+        current.map((item) =>
+          item.id === student.id
+            ? {
+                ...item,
+                is_shortlisted: nextStatus,
+                shortlisted_at: nextStatus
+                  ? new Date().toISOString()
+                  : null,
+              }
+            : item
+        )
+      );
+
+      setShortlistMessage(
+        nextStatus
+          ? `${student.full_name} has been shortlisted successfully.`
+          : `${student.full_name} has been removed from the shortlist.`
+      );
+    } catch (err: any) {
+      setShortlistMessage(err.message);
+    } finally {
+      setShortlistBusy(null);
+    }
+  };
+
+  return (
+    <div className="workspace-content">
+      {/* PAGE HEADER */}
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">COLLEGE / TPO WORKSPACE</span>
+          <h1>Build a clearer view of talent.</h1>
+          <p>
+            Track student project evidence, technical strengths and
+            readiness across your institution.
+          </p>
+        </div>
+
+        <span className="status-pill">
+          <i /> Approved workspace
+        </span>
+      </div>
+
+      {/* INSTITUTION SETUP */}
+      {!created ? (
+        <section className="content-card narrow-card">
+          <span className="eyebrow">GET STARTED</span>
+          <h2>Create your institution workspace</h2>
+          <p>
+            Set up your institution profile first. You'll receive
+            an invite code to share with students.
+          </p>
+
+          <form className="form-stack" onSubmit={create}>
+            <div className="field">
+              <label>Institution name</label>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Institute of Engineering & Management"
+                required
+              />
+            </div>
+
+            {error && <p className="form-error">{error}</p>}
+
+            <button
+              className="button button-dark"
+              disabled={busy}
+            >
+              {busy ? "Creating…" : "Create institution →"}
+            </button>
+          </form>
+        </section>
+      ) : (
+        <>
+          {/* INSTITUTION HERO */}
+          <div className="institution-hero">
+            <div>
+              <span className="eyebrow eyebrow-light">
+                INSTITUTION
+              </span>
+              <h2>{created.name}</h2>
+              <p>Student cohort intelligence</p>
+            </div>
+
+            <div className="invite-code">
+              <small>STUDENT INVITE CODE</small>
+              <strong>{created.invite_code}</strong>
+              <button
+                type="button"
+                onClick={() =>
+                  navigator.clipboard.writeText(
+                    created.invite_code
+                  )
+                }
+              >
+                Copy code
+              </button>
+            </div>
+          </div>
+
+          {/* INSTITUTION STATISTICS */}
+          <div className="stats-grid">
+            <StatCard
+              label="Enrolled students"
+              value={students.length}
+              caption="Students joined using your code"
+              glyph="♧"
+            />
+
+            <StatCard
+              label="Shortlisted students"
+              value={shortlistedCount}
+              caption="Eligible for recruiter matching"
+              glyph="✓"
+            />
+
+            <StatCard
+              label="Analysed projects"
+              value={students.reduce(
+                (total, student) =>
+                  total + (student.analysis_count || 0),
+                0
+              )}
+              caption="Repository assessments"
+              glyph="⌘"
+            />
+
+            <StatCard
+              label="Average readiness"
+              value={
+                students.length
+                  ? `${Math.round(
+                      students.reduce(
+                        (total, student) =>
+                          total + (student.avg_score || 0),
+                        0
+                      ) / students.length
+                    )}/100`
+                  : "—"
+              }
+              caption="Across enrolled students"
+              glyph="◈"
+            />
+          </div>
+
+          {/* BATCH INSIGHTS */}
+          <section className="content-card" id="insights">
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">
+                  BATCH-WISE INSIGHTS
+                </span>
+                <h2>Readiness by graduating batch</h2>
+                <p>
+                  Student-selected repository assessments, grouped
+                  by expected graduation year.
+                </p>
+              </div>
+            </div>
+
+            {batchRows.length === 0 ? (
+              <div className="empty-state">
+                Batch insights will appear when students join your
+                institution.
+              </div>
+            ) : (
+              <div className="batch-grid">
+                {batchRows.map((batch: any) => (
+                  <article
+                    className="batch-card"
+                    key={batch.year}
+                  >
+                    <span>CLASS OF {batch.year}</span>
+                    <strong>{batch.count}</strong>
+                    <small>
+                      {batch.average
+                        ? `Average readiness ${batch.average}/100`
+                        : "No assessments yet"}
+                    </small>
+
+                    <div className="batch-track">
+                      <i
+                        style={{
+                          width: `${batch.average}%`,
+                        }}
+                      />
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* STUDENT DIRECTORY */}
+          <section className="content-card" id="students">
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">STUDENT COHORT</span>
+                <h2>Student directory</h2>
+                <p>
+                  Invite students with your code. Students choose
+                  to join; they are not added automatically.
+                </p>
+              </div>
+            </div>
+
+            {shortlistMessage && (
+              <p
+                className={
+                  shortlistMessage.toLowerCase().includes("successfully") ||
+                  shortlistMessage.toLowerCase().includes("removed")
+                    ? "form-success"
+                    : "form-error"
+                }
+                role="status"
+              >
+                {shortlistMessage}
+              </p>
+            )}
+
+            {students.length === 0 ? (
+              <div className="empty-state">
+                No students have joined yet. Share the invite code
+                with your students.
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Projects assessed</th>
+                      <th>Graduation batch</th>
+                      <th>Avg. readiness</th>
+                      <th>Shortlist status</th>
+                      <th>Joined</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {students.map((student: any) => (
+                      <tr key={student.id}>
+                        <td>
+                          <b>{student.full_name}</b>
+                          <small>{student.email}</small>
+                        </td>
+
+                        <td>{student.analysis_count}</td>
+
+                        <td>{student.batch_year || "—"}</td>
+
+                        <td>
+                          <span className="score-chip">
+                            {student.avg_score || 0}/100
+                          </span>
+                        </td>
+
+                        <td>
+                          {student.is_shortlisted ? (
+                            <span className="status-pill">
+                              <i /> Shortlisted
+                            </span>
+                          ) : (
+                            <span className="tag">
+                              Not shortlisted
+                            </span>
+                          )}
+                        </td>
+
+                        <td>
+                          {student.joined_at
+                            ? new Date(
+                                student.joined_at
+                              ).toLocaleDateString()
+                            : "—"}
+                        </td>
+
+                        <td>
+                          <button
+                            type="button"
+                            className={
+                              student.is_shortlisted
+                                ? "button button-secondary"
+                                : "button button-dark"
+                            }
+                            disabled={
+                              shortlistBusy === student.id
+                            }
+                            onClick={() =>
+                              toggleShortlist(student)
+                            }
+                          >
+                            {shortlistBusy === student.id
+                              ? "Updating…"
+                              : student.is_shortlisted
+                                ? "Remove shortlist"
+                                : "Shortlist"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* RECRUITER DIRECTORY */}
+          <section className="content-card" id="recruiters">
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">
+                  DYNAMIC SKILL-CAST NETWORK
+                </span>
+                <h2>Recruiters on DSC</h2>
+                <p>
+                  Discover approved recruiters registered on
+                  Dynamic Skill-Cast and explore their active
+                  hiring requirements.
+                </p>
+              </div>
+
+              <span className="tag">
+                {recruiterDirectory.length} registered
+              </span>
+            </div>
+
+            {recruiterDirectory.length === 0 ? (
+              <div className="empty-state">
+                No approved recruiters are currently registered
+                on Dynamic Skill-Cast.
+              </div>
+            ) : (
+              <div className="network-grid">
+                {recruiterDirectory.map((recruiter) => (
+                  <article
+                    className="network-card"
+                    key={recruiter.id}
+                  >
+                    <div className="network-card-icon">
+                      ♙
+                    </div>
+
+                    <div>
+                      <h3>{recruiter.name}</h3>
+
+                      {recruiter.headline && (
+                        <p>{recruiter.headline}</p>
+                      )}
+
+                      <p>
+                        <strong>{recruiter.activeJobs}</strong>{" "}
+                        active job openings
+                      </p>
+                    </div>
+
+                    {recruiter.jobs.length > 0 && (
+                      <div className="network-job-titles">
+                        <small>Currently hiring for</small>
+
+                        {recruiter.jobs.map((job) => (
+                          <div
+                            className="network-job-item"
+                            key={job.id}
+                          >
+                            <b>{job.title}</b>
+
+                            {job.location && (
+                              <small>{job.location}</small>
+                            )}
+
+                            {job.employmentType && (
+                              <small>{job.employmentType}</small>
+                            )}
+
+                            {job.requiredSkills.length > 0 && (
+                              <div className="skill-chips">
+                                {job.requiredSkills.map((skill) => (
+                                  <span key={skill}>{skill}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {recruiter.hiringDomains.length > 0 && (
+                      <div className="skill-chips">
+                        {recruiter.hiringDomains.map((skill) => (
+                          <span key={skill}>{skill}</span>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
 }

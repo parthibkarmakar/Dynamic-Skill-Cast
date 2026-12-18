@@ -34,29 +34,19 @@ export default function AdminDashboardFrame({
       label: "User management",
       icon: "♧",
     },
+    {
+      href: "/admin#network",
+      label: "Platform Network",
+      icon: "◎",
+    },
   ];
 
   const upcomingFeatures = [
-    {
-      label: "Job management",
-      icon: "▤",
-    },
-    {
-      label: "Repository monitoring",
-      icon: "⌘",
-    },
-    {
-      label: "Activity logs",
-      icon: "◷",
-    },
-    {
-      label: "Platform settings",
-      icon: "⚙",
-    },
-    {
-      label: "System health",
-      icon: "◇",
-    },
+    { label: "Job management", icon: "▤" },
+    { label: "Repository monitoring", icon: "⌘" },
+    { label: "Activity logs", icon: "◷" },
+    { label: "Platform settings", icon: "⚙" },
+    { label: "System health", icon: "◇" },
   ];
 
   return (
@@ -83,7 +73,6 @@ export default function AdminDashboardFrame({
           {nav.map((item) => (
             <Link href={item.href} key={item.href}>
               <span className="side-icon">{item.icon}</span>
-
               {item.label}
 
               {item.count ? (
@@ -95,11 +84,8 @@ export default function AdminDashboardFrame({
           ))}
         </nav>
 
-        {/* Upcoming platform features */}
         <div className="admin-sidebar-upcoming">
-          <div className="sidebar-label">
-            COMING NEXT
-          </div>
+          <div className="sidebar-label">COMING NEXT</div>
 
           <div className="admin-sidebar-upcoming-list">
             {upcomingFeatures.map((item) => (
@@ -107,10 +93,7 @@ export default function AdminDashboardFrame({
                 className="admin-sidebar-upcoming-item"
                 key={item.label}
               >
-                <span className="side-icon">
-                  {item.icon}
-                </span>
-
+                <span className="side-icon">{item.icon}</span>
                 <span>{item.label}</span>
               </div>
             ))}
@@ -120,7 +103,6 @@ export default function AdminDashboardFrame({
         <div className="sidebar-bottom">
           <div className="sidebar-help">
             <span>✦</span>
-
             <div>
               <b>Platform control center</b>
               <small>Manage Dynamic Skill-Cast.</small>

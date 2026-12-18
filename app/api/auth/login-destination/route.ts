@@ -1,56 +1,36 @@
-
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { getCurrentProfile } from "@/lib/roles";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { user, profile } = await getCurrentProfile(supabase);
 
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
-        { error: "Authentication required." },
+        {
+          success: false,
+          error: "You are not authenticated. Please sign in again.",
+        },
         { status: 401 }
       );
     }
 
-    // Check platform administrator access on the server.
-    const allowedEmails = (
-      process.env.PLATFORM_ADMIN_EMAILS || ""
-    )
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean);
-
-    const userEmail = user.email?.toLowerCase() || "";
-
-    if (userEmail && allowedEmails.includes(userEmail)) {
-      return NextResponse.json({
-        success: true,
-        destination: "/admin",
-      });
-    }
-
-    // Fetch the normal user's profile.
-    const { data: profile, error: profileError } =
-      await supabase
-        .from("profiles")
-        .select("role, account_status, is_suspended")
-        .eq("id", user.id)
-        .maybeSingle();
-
-    if (profileError || !profile) {
+    if (!profile) {
       return NextResponse.json(
-        { error: "User profile not found." },
+        {
+          success: false,
+          error: "Your account profile could not be found.",
+        },
         { status: 404 }
       );
     }
 
-    // Suspended accounts cannot access dashboards.
+    // Suspended accounts
     if (profile.is_suspended) {
       return NextResponse.json({
         success: true,
@@ -58,7 +38,7 @@ export async function GET() {
       });
     }
 
-    // Pending and rejected accounts.
+    // Pending or unapproved accounts
     if (profile.account_status !== "approved") {
       return NextResponse.json({
         success: true,
@@ -66,18 +46,22 @@ export async function GET() {
       });
     }
 
-    // Normal role-based routing.
+    // Role-based dashboard routing
     const destinations: Record<string, string> = {
-      student: "/student/dashboard",
+      admin: "/admin",
       recruiter: "/recruiter/dashboard",
       college: "/college/dashboard",
+      student: "/student/dashboard",
     };
 
     const destination = destinations[profile.role];
 
     if (!destination) {
       return NextResponse.json(
-        { error: "Invalid account role." },
+        {
+          success: false,
+          error: "Your account role is not recognized.",
+        },
         { status: 403 }
       );
     }
@@ -86,12 +70,14 @@ export async function GET() {
       success: true,
       destination,
     });
-
   } catch (error) {
     console.error("Login destination error:", error);
 
     return NextResponse.json(
-      { error: "Unable to determine login destination." },
+      {
+        success: false,
+        error: "Unable to determine your login destination.",
+      },
       { status: 500 }
     );
   }
