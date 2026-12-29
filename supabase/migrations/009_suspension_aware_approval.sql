@@ -35,8 +35,9 @@ TO authenticated, service_role;
 
 
 -- 2. Profiles:
--- Users may still read their own profile.
--- Recruiter and college access requires an active approved account.
+-- Users can still read their own profile.
+-- Recruiters and college administrators can only see
+-- eligible, non-suspended student profiles.
 DROP POLICY IF EXISTS profiles_read_self_or_public_student
 ON public.profiles;
 
@@ -56,13 +57,65 @@ USING (
   )
 
   OR (
-    public.dsc_is_approved('college')
+    role = 'student'
+    AND account_status = 'approved'
+    AND is_suspended = FALSE
+    AND public.dsc_is_approved('college')
     AND public.dsc_student_belongs_to_owner(id)
   )
 );
 
 
--- 3. Jobs:
+-- 3. Repository assessments:
+-- Students can read their own assessments only while
+-- their student account is approved and not suspended.
+-- Recruiter access follows public profile visibility.
+-- Institution access requires explicit student sharing.
+DROP POLICY IF EXISTS analyses_read_owner_recruiter_or_shared_institution
+ON public.repository_analyses;
+
+CREATE POLICY analyses_read_owner_recruiter_or_shared_institution
+ON public.repository_analyses
+FOR SELECT
+TO authenticated
+USING (
+  (
+    user_id = auth.uid()
+    AND public.dsc_is_approved('student')
+  )
+
+  OR (
+    public.dsc_is_approved('recruiter')
+    AND EXISTS (
+      SELECT 1
+      FROM public.profiles p
+      WHERE p.id = repository_analyses.user_id
+        AND p.role = 'student'
+        AND p.account_status = 'approved'
+        AND p.is_profile_public = TRUE
+        AND p.is_suspended = FALSE
+    )
+  )
+
+  OR (
+    public.dsc_is_approved('college')
+    AND public.dsc_student_belongs_to_owner(
+      repository_analyses.user_id
+    )
+    AND EXISTS (
+      SELECT 1
+      FROM public.profiles p
+      WHERE p.id = repository_analyses.user_id
+        AND p.role = 'student'
+        AND p.account_status = 'approved'
+        AND p.is_suspended = FALSE
+        AND p.is_analysis_public = TRUE
+    )
+  )
+);
+
+
+-- 4. Jobs:
 -- Active jobs are visible only to active approved accounts.
 -- Recruiters can access their own jobs only while approved
 -- and not suspended.
@@ -85,9 +138,9 @@ USING (
 );
 
 
--- 4. Institutions:
+-- 5. Institutions:
 -- Institution owners must be active approved college accounts.
--- Active approved students can access their joined institution.
+-- Active approved students can access institutions they joined.
 DROP POLICY IF EXISTS institutions_owner_read
 ON public.institutions;
 
@@ -107,9 +160,10 @@ USING (
 );
 
 
--- 5. Institution memberships:
--- Students can read their own membership while active and approved.
--- College owners can read memberships while active and approved.
+-- 6. Institution memberships:
+-- Students can read their own membership while active
+-- and approved. College owners can read memberships
+-- while active and approved.
 DROP POLICY IF EXISTS members_owner_or_student_read
 ON public.institution_members;
 
@@ -129,8 +183,9 @@ USING (
 );
 
 
--- 6. Job matches:
--- Recruiters can read their matches only while active and approved.
+-- 7. Job matches:
+-- Recruiters can read their matches only while active
+-- and approved.
 DROP POLICY IF EXISTS job_matches_recruiter_read
 ON public.job_matches;
 
@@ -144,7 +199,7 @@ USING (
 );
 
 
--- 7. Recruiter shortlists:
+-- 8. Recruiter shortlists:
 -- Suspended recruiters cannot read their saved candidates.
 DROP POLICY IF EXISTS shortlists_recruiter_read
 ON public.shortlists;
@@ -158,8 +213,10 @@ USING (
   AND public.dsc_is_approved('recruiter')
 );
 
--- Preserve the existing insert policy, but recreate it
--- with the suspension-aware approval helper.
+
+-- 9. Shortlist insertion:
+-- Only active approved recruiters can save candidates
+-- against jobs they own.
 DROP POLICY IF EXISTS shortlists_recruiter_insert
 ON public.shortlists;
 
