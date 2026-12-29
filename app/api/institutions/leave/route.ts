@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    // 1. Authenticate student
+    // 1. Authenticate student.
     const session = await createSupabaseServerClient();
 
     const {
@@ -31,7 +31,7 @@ export async function POST() {
       );
     }
 
-    // 2. Verify student account
+    // 2. Verify student account.
     const { data: profile, error: profileError } =
       await session
         .from("profiles")
@@ -55,41 +55,66 @@ export async function POST() {
 
     const admin = createSupabaseAdminClient();
 
-    // 3. Check existing institution membership
-    const { data: membership, error: membershipError } =
-      await admin
-        .from("institution_members")
-        .select("id,institution_id")
-        .eq("student_id", user.id)
-        .maybeSingle();
+    // 3. Check existing institution membership.
+    const {
+      data: membership,
+      error: membershipError,
+    } = await admin
+      .from("institution_members")
+      .select("id,institution_id")
+      .eq("student_id", user.id)
+      .maybeSingle();
 
     if (membershipError) throw membershipError;
 
     if (!membership) {
       return NextResponse.json(
-        { error: "You are not currently a member of an institution." },
+        {
+          error:
+            "You are not currently a member of an institution.",
+        },
         { status: 404 }
       );
     }
 
-    // 4. Remove institution membership
+    // 4. Disable institution assessment sharing first.
+    // This ensures an old sharing preference cannot be
+    // carried into a future institution membership.
+    const { error: visibilityError } = await admin
+      .from("profiles")
+      .update({
+        is_analysis_public: false,
+      })
+      .eq("id", user.id);
+
+    if (visibilityError) {
+      throw visibilityError;
+    }
+
+    // 5. Remove institution membership.
     const { error: deleteError } = await admin
       .from("institution_members")
       .delete()
       .eq("student_id", user.id)
       .eq("institution_id", membership.institution_id);
 
-    if (deleteError) throw deleteError;
+    if (deleteError) {
+      throw deleteError;
+    }
 
     return NextResponse.json({
       success: true,
-      message: "You have successfully left your institution.",
+      message:
+        "You have successfully left your institution. Institution assessment sharing has been disabled.",
     });
   } catch (error) {
     console.error("Institution leave failed:", error);
 
     return NextResponse.json(
-      { error: "Could not leave institution. Please try again." },
+      {
+        error:
+          "Could not leave institution. Please try again.",
+      },
       { status: 500 }
     );
   }

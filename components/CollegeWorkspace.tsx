@@ -42,6 +42,31 @@ export default function CollegeWorkspace({
     (student) => student.is_shortlisted
   ).length;
 
+  // Only students who enabled institution analysis sharing
+  // contribute to assessment statistics.
+  const sharedStudents = students.filter(
+    (student) => student.analysis_shared === true
+  );
+
+  const totalSharedAnalyses = sharedStudents.reduce(
+    (total, student) => total + (student.analysis_count || 0),
+    0
+  );
+
+  const studentsWithScores = sharedStudents.filter(
+    (student) => typeof student.avg_score === "number"
+  );
+
+  const overallAverage = studentsWithScores.length
+    ? Math.round(
+        studentsWithScores.reduce(
+          (total, student) => total + student.avg_score,
+          0
+        ) / studentsWithScores.length
+      )
+    : null;
+
+  // Build batch statistics without including private assessments.
   const batches = students.reduce((acc: any, student: any) => {
     const key = String(student.batch_year || "Not set");
 
@@ -49,14 +74,19 @@ export default function CollegeWorkspace({
       acc[key] = {
         year: key,
         count: 0,
+        sharedCount: 0,
         scores: [],
       };
     }
 
     acc[key].count += 1;
 
-    if (student.avg_score) {
-      acc[key].scores.push(student.avg_score);
+    if (student.analysis_shared === true) {
+      acc[key].sharedCount += 1;
+
+      if (typeof student.avg_score === "number") {
+        acc[key].scores.push(student.avg_score);
+      }
     }
 
     return acc;
@@ -68,11 +98,11 @@ export default function CollegeWorkspace({
       average: batch.scores.length
         ? Math.round(
             batch.scores.reduce(
-              (a: number, b: number) => a + b,
+              (total: number, score: number) => total + score,
               0
             ) / batch.scores.length
           )
-        : 0,
+        : null,
     }))
     .sort((a: any, b: any) =>
       String(a.year).localeCompare(String(b.year))
@@ -259,30 +289,24 @@ export default function CollegeWorkspace({
             />
 
             <StatCard
-              label="Analysed projects"
-              value={students.reduce(
-                (total, student) =>
-                  total + (student.analysis_count || 0),
-                0
-              )}
-              caption="Repository assessments"
+              label="Shared assessments"
+              value={totalSharedAnalyses}
+              caption={`${sharedStudents.length} students enabled sharing`}
               glyph="⌘"
             />
 
             <StatCard
               label="Average readiness"
               value={
-                students.length
-                  ? `${Math.round(
-                      students.reduce(
-                        (total, student) =>
-                          total + (student.avg_score || 0),
-                        0
-                      ) / students.length
-                    )}/100`
+                overallAverage !== null
+                  ? `${overallAverage}/100`
                   : "—"
               }
-              caption="Across enrolled students"
+              caption={
+                studentsWithScores.length
+                  ? `Based on ${studentsWithScores.length} sharing students`
+                  : "No shared assessment scores"
+              }
               glyph="◈"
             />
           </div>
@@ -296,8 +320,9 @@ export default function CollegeWorkspace({
                 </span>
                 <h2>Readiness by graduating batch</h2>
                 <p>
-                  Student-selected repository assessments, grouped
-                  by expected graduation year.
+                  Only student-authorized repository assessments
+                  contribute to these statistics. Private assessments
+                  are excluded.
                 </p>
               </div>
             </div>
@@ -315,17 +340,24 @@ export default function CollegeWorkspace({
                     key={batch.year}
                   >
                     <span>CLASS OF {batch.year}</span>
+
                     <strong>{batch.count}</strong>
+
                     <small>
-                      {batch.average
+                      {batch.average !== null
                         ? `Average readiness ${batch.average}/100`
-                        : "No assessments yet"}
+                        : "No shared assessment scores"}
+                    </small>
+
+                    <small>
+                      {batch.sharedCount} of {batch.count} students
+                      sharing assessments
                     </small>
 
                     <div className="batch-track">
                       <i
                         style={{
-                          width: `${batch.average}%`,
+                          width: `${batch.average ?? 0}%`,
                         }}
                       />
                     </div>
@@ -344,6 +376,8 @@ export default function CollegeWorkspace({
                 <p>
                   Invite students with your code. Students choose
                   to join; they are not added automatically.
+                  Assessment sharing is controlled separately by
+                  each student.
                 </p>
               </div>
             </div>
@@ -390,14 +424,29 @@ export default function CollegeWorkspace({
                           <small>{student.email}</small>
                         </td>
 
-                        <td>{student.analysis_count}</td>
+                        <td>
+                          {student.analysis_shared
+                            ? student.analysis_count ?? 0
+                            : "Private"}
+                        </td>
 
                         <td>{student.batch_year || "—"}</td>
 
                         <td>
-                          <span className="score-chip">
-                            {student.avg_score || 0}/100
-                          </span>
+                          {student.analysis_shared ? (
+                            student.avg_score !== null &&
+                            student.avg_score !== undefined ? (
+                              <span className="score-chip">
+                                {student.avg_score}/100
+                              </span>
+                            ) : (
+                              "No assessments"
+                            )
+                          ) : (
+                            <span className="tag">
+                              Private
+                            </span>
+                          )}
                         </td>
 
                         <td>

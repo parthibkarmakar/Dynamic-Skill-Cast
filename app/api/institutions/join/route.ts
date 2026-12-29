@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    // 1. Authenticate student
+    // 1. Authenticate student.
     const session = await createSupabaseServerClient();
 
     const {
@@ -31,13 +31,12 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Verify approved student account
-    const { data: profile, error: profileError } =
-      await session
-        .from("profiles")
-        .select("role,account_status,is_suspended")
-        .eq("id", user.id)
-        .maybeSingle();
+    // 2. Verify approved, active student account.
+    const { data: profile, error: profileError } = await session
+      .from("profiles")
+      .select("role,account_status,is_suspended")
+      .eq("id", user.id)
+      .maybeSingle();
 
     if (profileError) throw profileError;
 
@@ -48,12 +47,12 @@ export async function POST(request: Request) {
       profile.is_suspended
     ) {
       return NextResponse.json(
-        { error: "Approved student access is required." },
+        { error: "Approved, active student access is required." },
         { status: 403 }
       );
     }
 
-    // 3. Validate request body
+    // 3. Validate request body.
     let body: {
       consent?: unknown;
       inviteCode?: unknown;
@@ -69,11 +68,18 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
     if (body.consent !== true) {
       return NextResponse.json(
         {
           error:
-            "Please confirm that you agree to share your profile and assessment summaries with the institution.",
+            "Please confirm that you agree to share your basic profile information with the institution. Assessment sharing is optional and controlled separately.",
         },
         { status: 400 }
       );
@@ -107,13 +113,12 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
 
-    // 4. Find institution using invite code
-    const { data: institution, error: institutionError } =
-      await admin
-        .from("institutions")
-        .select("id,name")
-        .eq("invite_code", invite)
-        .maybeSingle();
+    // 4. Find institution using invite code.
+    const { data: institution, error: institutionError } = await admin
+      .from("institutions")
+      .select("id,name")
+      .eq("invite_code", invite)
+      .maybeSingle();
 
     if (institutionError) throw institutionError;
 
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Check whether student already belongs to an institution
+    // 5. Check whether student already belongs to an institution.
     const { data: existingMembership, error: membershipError } =
       await admin
         .from("institution_members")
@@ -151,7 +156,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Create institution membership
+    // 6. Reset assessment sharing before creating a new membership.
+    // Joining an institution must never automatically expose assessments.
+    const { error: visibilityError } = await admin
+      .from("profiles")
+      .update({ is_analysis_public: false })
+      .eq("id", user.id);
+
+    if (visibilityError) throw visibilityError;
+
+    // 7. Create institution membership.
     const { error: insertError } = await admin
       .from("institution_members")
       .insert({
@@ -166,6 +180,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       institutionName: institution.name,
+      isAnalysisPublic: false,
     });
   } catch (error) {
     console.error("Institution join failed:", error);

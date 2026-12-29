@@ -46,20 +46,25 @@ export default async function CollegeDashboard() {
   let students: any[] = [];
 
   // Load this TPO's institution.
-  const { data: createdInstitution, error: institutionError } =
-    await admin
-      .from("institutions")
-      .select("id,name,invite_code")
-      .eq("owner_id", user.id)
-      .maybeSingle();
+  const {
+    data: createdInstitution,
+    error: institutionError,
+  } = await admin
+    .from("institutions")
+    .select("id,name,invite_code")
+    .eq("owner_id", user.id)
+    .maybeSingle();
 
   if (institutionError) throw institutionError;
 
   institution = createdInstitution;
 
-  // Load institution students and their assessment information.
+  // Load institution members and their sharing preferences.
   if (createdInstitution) {
-    const { data: members, error: membersError } = await admin
+    const {
+      data: members,
+      error: membersError,
+    } = await admin
       .from("institution_members")
       .select(
         "student_id,joined_at,batch_year,is_shortlisted,shortlisted_at"
@@ -68,81 +73,143 @@ export default async function CollegeDashboard() {
 
     if (membersError) throw membersError;
 
-    const ids = (members || []).map((member) => member.student_id);
+    const ids = (members || []).map(
+      (member) => member.student_id
+    );
 
-    const [
-      { data: studentProfiles, error: profilesError },
-      { data: contacts, error: contactsError },
-      { data: analyses, error: analysesError },
-    ] = await Promise.all([
-      ids.length
-        ? admin
-            .from("profiles")
-            .select("id,full_name")
-            .in("id", ids)
-        : Promise.resolve({ data: [] as any[], error: null }),
+    if (ids.length > 0) {
+      const [
+        { data: studentProfiles, error: profilesError },
+        { data: contacts, error: contactsError },
+      ] = await Promise.all([
+        admin
+          .from("profiles")
+          .select("id,full_name,is_analysis_public")
+          .in("id", ids)
+          .eq("role", "student")
+          .eq("account_status", "approved")
+          .eq("is_suspended", false),
 
-      ids.length
-        ? admin
-            .from("profile_contacts")
-            .select("user_id,email")
-            .in("user_id", ids)
-        : Promise.resolve({ data: [] as any[], error: null }),
+        admin
+          .from("profile_contacts")
+          .select("user_id,email")
+          .in("user_id", ids),
+      ]);
 
-      ids.length
-        ? admin
-            .from("repository_analyses")
-            .select("user_id,readiness_score")
-            .in("user_id", ids)
-        : Promise.resolve({ data: [] as any[], error: null }),
-    ]);
+      if (profilesError || contactsError) {
+        throw new Error(
+          "Unable to load institution student information."
+        );
+      }
 
-    if (profilesError || contactsError || analysesError) {
-      throw new Error("Unable to load institution student information.");
+      const profileById = new Map(
+        (studentProfiles || []).map((item) => [
+          item.id,
+          item,
+        ])
+      );
+
+      const emailById = new Map(
+        (contacts || []).map((item) => [
+          item.user_id,
+          item.email,
+        ])
+      );
+
+      // Only retrieve assessment data for students who explicitly
+      // enabled institution analysis sharing.
+      const sharingStudentIds = (studentProfiles || [])
+        .filter((student) => student.is_analysis_public === true)
+        .map((student) => student.id);
+
+      let analyses: any[] = [];
+
+      if (sharingStudentIds.length > 0) {
+        const {
+          data: sharedAnalyses,
+          error: analysesError,
+        } = await admin
+          .from("repository_analyses")
+          .select("user_id,readiness_score")
+          .in("user_id", sharingStudentIds);
+
+        if (analysesError) {
+          throw new Error(
+            "Unable to load shared student assessment information."
+          );
+        }
+
+        analyses = sharedAnalyses || [];
+      }
+
+      const analysesByStudent = new Map<string, number[]>();
+
+      for (const analysis of analyses) {
+        const current =
+          analysesByStudent.get(analysis.user_id) || [];
+
+        current.push(analysis.readiness_score || 0);
+
+        analysesByStudent.set(
+          analysis.user_id,
+          current
+        );
+      }
+
+      students = (members || [])
+        .filter((member) => profileById.has(member.student_id))
+        .map((member) => {
+          const student: any = profileById.get(
+            member.student_id
+          );
+
+          const analysisShared =
+            student.is_analysis_public === true;
+
+          const scores = analysisShared
+            ? analysesByStudent.get(member.student_id) || []
+            : [];
+
+          return {
+            id: member.student_id,
+            full_name: student.full_name || "Student",
+            email: emailById.get(member.student_id) || "",
+            joined_at: member.joined_at,
+            batch_year: member.batch_year,
+
+            // Private students receive no assessment information.
+            analysis_shared: analysisShared,
+            analysis_count: analysisShared
+              ? scores.length
+              : null,
+            avg_score:
+              analysisShared && scores.length > 0
+                ? Math.round(
+                    scores.reduce(
+                      (total, score) => total + score,
+                      0
+                    ) / scores.length
+                  )
+                : null,
+
+            is_shortlisted: member.is_shortlisted,
+            shortlisted_at: member.shortlisted_at,
+          };
+        });
     }
-
-    const profileById = new Map(
-      (studentProfiles || []).map((item) => [item.id, item])
-    );
-
-    const emailById = new Map(
-      (contacts || []).map((item) => [item.user_id, item.email])
-    );
-
-    students = (members || []).map((member) => {
-      const scores = (analyses || [])
-        .filter((analysis) => analysis.user_id === member.student_id)
-        .map((analysis) => analysis.readiness_score || 0);
-
-      const student: any = profileById.get(member.student_id);
-
-      return {
-        id: member.student_id,
-        full_name: student?.full_name || "Student",
-        email: emailById.get(member.student_id) || "",
-        joined_at: member.joined_at,
-        batch_year: member.batch_year,
-        analysis_count: scores.length,
-        avg_score: scores.length
-          ? Math.round(
-              scores.reduce((a, b) => a + b, 0) / scores.length
-            )
-          : 0,
-        is_shortlisted: member.is_shortlisted,
-        shortlisted_at: member.shortlisted_at,
-      };
-    });
   }
 
   // Load approved, non-suspended recruiters across DSC.
-  const { data: recruiterProfiles, error: recruitersError } =
-    await admin
-      .from("profiles")
-      .select("id,full_name,headline")
-      .eq("role", "recruiter")
-      .eq("account_status", "approved")
-      .eq("is_suspended", false)
-      .order("full_name", { ascending: true });
+  const {
+    data: recruiterProfiles,
+    error: recruitersError,
+  } = await admin
+    .from("profiles")
+    .select("id,full_name,headline")
+    .eq("role", "recruiter")
+    .eq("account_status", "approved")
+    .eq("is_suspended", false)
+    .order("full_name", { ascending: true });
 
   if (recruitersError) throw recruitersError;
 
@@ -151,58 +218,62 @@ export default async function CollegeDashboard() {
   );
 
   // Only active job openings are shown to TPOs.
-  const { data: activeJobs, error: jobsError } = recruiterIds.length
-    ? await admin
-        .from("jobs")
-        .select(
-          "id,recruiter_id,title,required_skills,location,employment_type"
-        )
-        .eq("is_active", true)
-        .in("recruiter_id", recruiterIds)
-        .order("created_at", { ascending: false })
-    : { data: [], error: null };
+  const { data: activeJobs, error: jobsError } =
+    recruiterIds.length
+      ? await admin
+          .from("jobs")
+          .select(
+            "id,recruiter_id,title,required_skills,location,employment_type"
+          )
+          .eq("is_active", true)
+          .in("recruiter_id", recruiterIds)
+          .order("created_at", { ascending: false })
+      : { data: [], error: null };
 
   if (jobsError) throw jobsError;
 
   const jobsByRecruiter = new Map<string, any[]>();
 
   for (const job of activeJobs || []) {
-    const current = jobsByRecruiter.get(job.recruiter_id) || [];
+    const current =
+      jobsByRecruiter.get(job.recruiter_id) || [];
+
     current.push(job);
+
     jobsByRecruiter.set(job.recruiter_id, current);
   }
 
-  const recruiterDirectory = (recruiterProfiles || []).map(
-    (recruiter) => {
-      const recruiterJobs =
-        jobsByRecruiter.get(recruiter.id) || [];
+  const recruiterDirectory = (
+    recruiterProfiles || []
+  ).map((recruiter) => {
+    const recruiterJobs =
+      jobsByRecruiter.get(recruiter.id) || [];
 
-      const hiringDomains = [
-        ...new Set(
-          recruiterJobs.flatMap((job) =>
-            Array.isArray(job.required_skills)
-              ? job.required_skills
-              : []
-          )
-        ),
-      ].slice(0, 12);
+    const hiringDomains = [
+      ...new Set(
+        recruiterJobs.flatMap((job) =>
+          Array.isArray(job.required_skills)
+            ? job.required_skills
+            : []
+        )
+      ),
+    ].slice(0, 12);
 
-      return {
-        id: recruiter.id,
-        name: recruiter.full_name || "Recruiter",
-        headline: recruiter.headline || "",
-        activeJobs: recruiterJobs.length,
-        hiringDomains,
-        jobs: recruiterJobs.map((job) => ({
-          id: job.id,
-          title: job.title,
-          requiredSkills: job.required_skills || [],
-          location: job.location || "",
-          employmentType: job.employment_type || "",
-        })),
-      };
-    }
-  );
+    return {
+      id: recruiter.id,
+      name: recruiter.full_name || "Recruiter",
+      headline: recruiter.headline || "",
+      activeJobs: recruiterJobs.length,
+      hiringDomains,
+      jobs: recruiterJobs.map((job) => ({
+        id: job.id,
+        title: job.title,
+        requiredSkills: job.required_skills || [],
+        location: job.location || "",
+        employmentType: job.employment_type || "",
+      })),
+    };
+  });
 
   return (
     <DashboardFrame
