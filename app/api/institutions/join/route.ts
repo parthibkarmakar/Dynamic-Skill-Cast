@@ -1,85 +1,178 @@
+
 import { NextResponse } from "next/server";
 import {
   createSupabaseServerClient,
   createSupabaseAdminClient,
 } from "@/lib/supabase-server";
+
+export const runtime = "nodejs";
+
 export async function POST(request: Request) {
   try {
-    const s = await createSupabaseServerClient();
+    // 1. Authenticate student
+    const session = await createSupabaseServerClient();
+
     const {
       data: { user },
-    } = await s.auth.getUser();
-    if (!user)
-      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    const { data: p } = await s
-      .from("profiles")
-      .select("role,account_status,is_suspended")
-      .eq("id", user.id)
-      .single();
+      error: authError,
+    } = await session.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Sign in required." },
+        { status: 401 }
+      );
+    }
+
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Please verify your email first." },
+        { status: 403 }
+      );
+    }
+
+    // 2. Verify approved student account
+    const { data: profile, error: profileError } =
+      await session
+        .from("profiles")
+        .select("role,account_status,is_suspended")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (profileError) throw profileError;
+
     if (
-        p?.role !== "student" ||
-        p.account_status !== "approved" ||
-        p.is_suspended
-    )
+      !profile ||
+      profile.role !== "student" ||
+      profile.account_status !== "approved" ||
+      profile.is_suspended
+    ) {
       return NextResponse.json(
         { error: "Approved student access is required." },
-        { status: 403 },
+        { status: 403 }
       );
-    const body = await request.json();
-    if (body.consent !== true)
+    }
+
+    // 3. Validate request body
+    let body: {
+      consent?: unknown;
+      inviteCode?: unknown;
+      batchYear?: unknown;
+    };
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
+    if (body.consent !== true) {
       return NextResponse.json(
         {
           error:
             "Please confirm that you agree to share your profile and assessment summaries with the institution.",
         },
-        { status: 400 },
+        { status: 400 }
       );
-    const invite = String(body.inviteCode || "")
-      .trim()
-      .toUpperCase();
+    }
+
+    const invite =
+      typeof body.inviteCode === "string"
+        ? body.inviteCode.trim().toUpperCase()
+        : "";
+
+    if (!/^[A-F0-9]{8}$/.test(invite)) {
+      return NextResponse.json(
+        { error: "Enter a valid 8-character invite code." },
+        { status: 400 }
+      );
+    }
+
     const batchYear = Number(body.batchYear);
+    const currentYear = new Date().getFullYear();
+
     if (
       !Number.isInteger(batchYear) ||
-      batchYear < new Date().getFullYear() - 2 ||
-      batchYear > new Date().getFullYear() + 8
-    )
+      batchYear < currentYear - 2 ||
+      batchYear > currentYear + 8
+    ) {
       return NextResponse.json(
         { error: "Enter a valid expected graduation year." },
-        { status: 400 },
+        { status: 400 }
       );
-    if (!invite)
-      return NextResponse.json(
-        { error: "Enter an invite code." },
-        { status: 400 },
-      );
+    }
+
     const admin = createSupabaseAdminClient();
-    const { data: institution } = await admin
-      .from("institutions")
-      .select("id,name")
-      .eq("invite_code", invite)
-      .maybeSingle();
-    if (!institution)
+
+    // 4. Find institution using invite code
+    const { data: institution, error: institutionError } =
+      await admin
+        .from("institutions")
+        .select("id,name")
+        .eq("invite_code", invite)
+        .maybeSingle();
+
+    if (institutionError) throw institutionError;
+
+    if (!institution) {
       return NextResponse.json(
         { error: "That invite code was not found." },
-        { status: 404 },
+        { status: 404 }
       );
-    const { error } = await admin
-      .from("institution_members")
-      .upsert(
+    }
+
+    // 5. Check whether student already belongs to an institution
+    const { data: existingMembership, error: membershipError } =
+      await admin
+        .from("institution_members")
+        .select("id,institution_id")
+        .eq("student_id", user.id)
+        .maybeSingle();
+
+    if (membershipError) throw membershipError;
+
+    if (existingMembership) {
+      if (existingMembership.institution_id === institution.id) {
+        return NextResponse.json(
+          { error: "You have already joined this institution." },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json(
         {
-          institution_id: institution.id,
-          student_id: user.id,
-          batch_year: batchYear,
-          consented_at: new Date().toISOString(),
+          error:
+            "You already belong to another institution. Leave your current institution before joining a new one.",
         },
-        { onConflict: "student_id" },
+        { status: 409 }
       );
-    if (error) throw error;
-    return NextResponse.json({ institutionName: institution.name });
-  } catch (e: any) {
+    }
+
+    // 6. Create institution membership
+    const { error: insertError } = await admin
+      .from("institution_members")
+      .insert({
+        institution_id: institution.id,
+        student_id: user.id,
+        batch_year: batchYear,
+        consented_at: new Date().toISOString(),
+      });
+
+    if (insertError) throw insertError;
+
+    return NextResponse.json({
+      success: true,
+      institutionName: institution.name,
+    });
+  } catch (error) {
+    console.error("Institution join failed:", error);
+
     return NextResponse.json(
-      { error: e.message || "Could not join institution." },
-      { status: 500 },
+      { error: "Could not join institution. Please try again." },
+      { status: 500 }
     );
   }
 }

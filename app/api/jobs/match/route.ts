@@ -19,27 +19,41 @@ type StoredSkill = SkillEvidence & {
 
 export async function POST(request: Request) {
   try {
+    // 1. Verify recruiter authentication
     const session = await createSupabaseServerClient();
 
     const {
       data: { user },
+      error: authError,
     } = await session.auth.getUser();
 
-    if (!user) {
+    if (authError || !user) {
       return NextResponse.json(
         { error: "Sign in required." },
         { status: 401 }
       );
     }
 
-    const { data: profile } = await session
-      .from("profiles")
-      .select("role,account_status,is_suspended")
-      .eq("id", user.id)
-      .single();
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Please verify your email before using candidate matching." },
+        { status: 403 }
+      );
+    }
+
+    // 2. Verify recruiter role and account status
+    const { data: profile, error: profileLookupError } =
+      await session
+        .from("profiles")
+        .select("role,account_status,is_suspended")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (profileLookupError) throw profileLookupError;
 
     if (
-      profile?.role !== "recruiter" ||
+      !profile ||
+      profile.role !== "recruiter" ||
       profile.account_status !== "approved" ||
       profile.is_suspended
     ) {
@@ -49,10 +63,25 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const jobId = String(body.jobId || "");
+    // 3. Validate request body
+    let body: { jobId?: unknown };
 
-    if (!/^[0-9a-f-]{36}$/i.test(jobId)) {
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
+    const jobId =
+      typeof body.jobId === "string" ? body.jobId.trim() : "";
+
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    if (!uuidPattern.test(jobId)) {
       return NextResponse.json(
         { error: "Choose a valid job opening." },
         { status: 400 }
@@ -61,31 +90,37 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
 
+    // 4. Verify that the job belongs to this recruiter and is active
     const { data: job, error: jobError } = await admin
       .from("jobs")
-      .select("id,title,description,required_skills")
+      .select("id,title,description,required_skills,is_active")
       .eq("id", jobId)
       .eq("recruiter_id", user.id)
-      .single();
+      .eq("is_active", true)
+      .maybeSingle();
 
-    if (jobError || !job) {
+    if (jobError) throw jobError;
+
+    if (!job) {
       return NextResponse.json(
-        { error: "Job opening not found." },
+        { error: "Active job opening not found." },
         { status: 404 }
       );
     }
 
-    // Only approved, public and non-suspended students are considered.
-    const { data: profiles, error: profileError } = await admin
-      .from("profiles")
-      .select("id,full_name,headline")
-      .eq("role", "student")
-      .eq("account_status", "approved")
-      .eq("is_profile_public", true)
-      .eq("is_suspended", false)
-      .limit(40);
+    // 5. Only approved, public and non-suspended students
+    // are considered for matching.
+    const { data: profiles, error: studentProfileError } =
+      await admin
+        .from("profiles")
+        .select("id,full_name,headline")
+        .eq("role", "student")
+        .eq("account_status", "approved")
+        .eq("is_profile_public", true)
+        .eq("is_suspended", false)
+        .limit(40);
 
-    if (profileError) throw profileError;
+    if (studentProfileError) throw studentProfileError;
 
     const studentIds = (profiles || []).map(
       (student) => student.id
@@ -95,44 +130,49 @@ export async function POST(request: Request) {
       return NextResponse.json({ matches: [] });
     }
 
-    // Check institution membership and TPO shortlist approval.
+    // 6. Check institution membership and TPO shortlist approval.
     const { data: memberships, error: membershipError } =
       await admin
         .from("institution_members")
-        .select(
-          "student_id,is_shortlisted,institutions(name)"
-        )
+        .select("student_id,is_shortlisted,institutions(name)")
         .in("student_id", studentIds);
 
     if (membershipError) throw membershipError;
 
-    const membershipByStudent = new Map(
-      (memberships || []).map((membership: any) => [
-        membership.student_id,
-        membership,
-      ])
-    );
+    const membershipsByStudent = new Map<string, any[]>();
+
+    for (const membership of memberships || []) {
+      const current =
+        membershipsByStudent.get(membership.student_id) || [];
+
+      current.push(membership);
+      membershipsByStudent.set(membership.student_id, current);
+    }
 
     // Independent students remain eligible.
-    // Institution members must be shortlisted by their TPO.
+    // Students affiliated with institutions must be shortlisted
+    // by each institution in which they are registered.
     const eligibleProfiles = (profiles || []).flatMap(
       (student) => {
-        const membership: any = membershipByStudent.get(
-          student.id
-        );
+        const studentMemberships =
+          membershipsByStudent.get(student.id) || [];
 
-        if (membership && !membership.is_shortlisted) {
+        if (
+          studentMemberships.some(
+            (membership) => !membership.is_shortlisted
+          )
+        ) {
           return [];
         }
 
         let institutionName = "Independent / Not affiliated";
 
-        if (membership) {
-          const institutionRelation = membership.institutions;
+        if (studentMemberships.length > 0) {
+          const institutionRelation =
+            studentMemberships[0].institutions;
 
           institutionName = Array.isArray(institutionRelation)
-            ? institutionRelation[0]?.name ||
-              "Institution"
+            ? institutionRelation[0]?.name || "Institution"
             : institutionRelation?.name || "Institution";
         }
 
@@ -153,8 +193,7 @@ export async function POST(request: Request) {
       (student) => student.id
     );
 
-    // Combine evidence across each student's recent analysed
-    // repositories instead of using only one project.
+    // 7. Load recent repository assessment evidence.
     const { data: analyses, error: analysisError } =
       await admin
         .from("repository_analyses")
@@ -179,6 +218,7 @@ export async function POST(request: Request) {
       grouped.set(analysis.user_id, group);
     }
 
+    // 8. Build candidate evidence from eligible profiles only.
     const candidates = eligibleProfiles.flatMap((student) => {
       const evidence = grouped.get(student.id) || [];
 
@@ -279,6 +319,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ matches: [] });
     }
 
+    // 9. Run Gemini matching.
     const matches = await matchCandidatesToJob(
       {
         title: job.title,
@@ -288,6 +329,8 @@ export async function POST(request: Request) {
       candidates
     );
 
+    // Never trust an AI-generated student ID unless it belongs
+    // to the eligible candidate set supplied to Gemini.
     const candidateById = new Map(
       candidates.map((candidate) => [
         candidate.studentId,
@@ -295,12 +338,17 @@ export async function POST(request: Request) {
       ])
     );
 
-    const enriched = matches.map((match) => ({
+    const validMatches = matches.filter(
+      (match) => candidateById.has(match.studentId)
+    );
+
+    const enriched = validMatches.map((match) => ({
       ...match,
       candidate: candidateById.get(match.studentId),
     }));
 
-    const rows = matches.map((match) => ({
+    // 10. Persist only validated match results.
+    const rows = validMatches.map((match) => ({
       job_id: job.id,
       recruiter_id: user.id,
       student_id: match.studentId,
@@ -313,28 +361,26 @@ export async function POST(request: Request) {
     }));
 
     if (rows.length) {
-      const { error } = await admin
+      const { error: saveError } = await admin
         .from("job_matches")
         .upsert(rows, {
           onConflict: "job_id,student_id",
         });
 
-      if (error) {
+      if (saveError) {
         console.error(
-          "Could not persist match results",
-          error.message
+          "Could not persist match results:",
+          saveError.message
         );
       }
     }
 
     return NextResponse.json({ matches: enriched });
-  } catch (error: any) {
-    console.error("Candidate matching failed", error);
+  } catch (error) {
+    console.error("Candidate matching failed:", error);
 
     return NextResponse.json(
-      {
-        error: error.message || "AI matching failed.",
-      },
+      { error: "AI matching failed. Please try again." },
       { status: 500 }
     );
   }

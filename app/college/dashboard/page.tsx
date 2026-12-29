@@ -8,14 +8,25 @@ import {
 } from "@/lib/supabase-server";
 import { getCurrentProfile } from "@/lib/roles";
 
+export const dynamic = "force-dynamic";
+
 export default async function CollegeDashboard() {
   const session = await createSupabaseServerClient();
   const { user, profile } = await getCurrentProfile(session);
 
   if (!user) redirect("/login");
   if (!profile) redirect("/signup");
-  if (profile.is_suspended) redirect("/account-suspended");
-  if (profile.account_status !== "approved") redirect("/pending");
+
+  if (!user.email_confirmed_at) {
+    redirect("/login?auth=email_verification_required");
+  }
+
+  if (
+    profile.is_suspended ||
+    profile.account_status === "suspended"
+  ) {
+    redirect("/account-suspended");
+  }
 
   if (profile.role !== "college") {
     redirect(
@@ -23,6 +34,10 @@ export default async function CollegeDashboard() {
         ? "/recruiter/dashboard"
         : "/student/dashboard"
     );
+  }
+
+  if (profile.account_status !== "approved") {
+    redirect("/organization-application");
   }
 
   const admin = createSupabaseAdminClient();
@@ -139,7 +154,9 @@ export default async function CollegeDashboard() {
   const { data: activeJobs, error: jobsError } = recruiterIds.length
     ? await admin
         .from("jobs")
-        .select("id,recruiter_id,title,required_skills,location,employment_type")
+        .select(
+          "id,recruiter_id,title,required_skills,location,employment_type"
+        )
         .eq("is_active", true)
         .in("recruiter_id", recruiterIds)
         .order("created_at", { ascending: false })

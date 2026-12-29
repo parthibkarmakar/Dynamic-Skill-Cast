@@ -1,2 +1,75 @@
-import Link from "next/link"; import Brand from "@/components/Brand"; import { redirect } from "next/navigation"; import { createSupabaseServerClient } from "@/lib/supabase-server"; import { getCurrentProfile, roleLabel } from "@/lib/roles"; import LogoutButton from "@/components/LogoutButton";
-export default async function PendingPage(){const s=await createSupabaseServerClient();const{user,profile}=await getCurrentProfile(s);if(!user)redirect("/login");if(!profile)redirect("/signup");if(profile.account_status==="approved")redirect(profile.role==="college"?"/college/dashboard":profile.role==="recruiter"?"/recruiter/dashboard":"/student/dashboard");return <main className="pending-page"><section className="pending-card"><div className="flex justify-center mb-5"><Brand/></div><div className="pending-icon">◷</div><span className="eyebrow">ACCOUNT REVIEW</span><h1>Your request is with our team.</h1><p>Your {roleLabel(profile.role)} workspace is pending approval. You can return here later; your account remains secure while access is reviewed.</p><div className="flex justify-center mt-5"><LogoutButton/></div><p className="mt-4"><Link href="/" className="text-link">Return to home →</Link></p></section></main>;}
+
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { getCurrentProfile } from "@/lib/roles";
+
+export const dynamic = "force-dynamic";
+
+export default async function PendingPage() {
+  const supabase = await createSupabaseServerClient();
+  const { user, profile } = await getCurrentProfile(supabase);
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  if (!user.email_confirmed_at) {
+    redirect("/login?error=email_verification_required");
+  }
+
+  if (!profile) {
+    redirect("/signup");
+  }
+
+  // Block all suspended accounts.
+  if (
+    profile.is_suspended ||
+    profile.account_status === "suspended"
+  ) {
+    redirect("/account-suspended");
+  }
+
+  // Platform administrators always go to the admin dashboard.
+  const adminEmails = (
+    process.env.PLATFORM_ADMIN_EMAILS ?? ""
+  )
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+
+  const userEmail = user.email?.trim().toLowerCase();
+
+  if (userEmail && adminEmails.includes(userEmail)) {
+    redirect("/admin");
+  }
+
+  // Students do not need administrator approval.
+  if (profile.role === "student") {
+    redirect("/student/dashboard");
+  }
+
+  // Approved organization accounts can access their dashboards.
+  if (
+    profile.role === "college" &&
+    profile.account_status === "approved"
+  ) {
+    redirect("/college/dashboard");
+  }
+
+  if (
+    profile.role === "recruiter" &&
+    profile.account_status === "approved"
+  ) {
+    redirect("/recruiter/dashboard");
+  }
+
+  // Pending or rejected organization applications.
+  if (
+    profile.role === "college" ||
+    profile.role === "recruiter"
+  ) {
+    redirect("/organization-application");
+  }
+
+  redirect("/login");
+}

@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getCurrentProfile } from "@/lib/roles";
@@ -20,6 +21,16 @@ export async function GET() {
       );
     }
 
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Please verify your email before accessing DSC.",
+        },
+        { status: 403 }
+      );
+    }
+
     if (!profile) {
       return NextResponse.json(
         {
@@ -30,46 +41,72 @@ export async function GET() {
       );
     }
 
-    // Suspended accounts
-    if (profile.is_suspended) {
+    // Suspended accounts cannot access any dashboard.
+    if (
+      profile.is_suspended ||
+      profile.account_status === "suspended"
+    ) {
       return NextResponse.json({
         success: true,
         destination: "/account-suspended",
       });
     }
 
-    // Pending or unapproved accounts
-    if (profile.account_status !== "approved") {
+    // Platform administrator access takes priority over normal roles.
+    const allowedEmails = (
+      process.env.PLATFORM_ADMIN_EMAILS || ""
+    )
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (
+      user.email &&
+      allowedEmails.includes(user.email.trim().toLowerCase())
+    ) {
       return NextResponse.json({
         success: true,
-        destination: "/pending",
+        destination: "/admin",
       });
     }
 
-    // Role-based dashboard routing
-    const destinations: Record<string, string> = {
-      admin: "/admin",
-      recruiter: "/recruiter/dashboard",
-      college: "/college/dashboard",
-      student: "/student/dashboard",
-    };
-
-    const destination = destinations[profile.role];
-
-    if (!destination) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Your account role is not recognized.",
-        },
-        { status: 403 }
-      );
+    // Students only require verified email.
+    if (profile.role === "student") {
+      return NextResponse.json({
+        success: true,
+        destination: "/student/dashboard",
+      });
     }
 
-    return NextResponse.json({
-      success: true,
-      destination,
-    });
+    // College / TPO accounts require administrator approval.
+    if (profile.role === "college") {
+      return NextResponse.json({
+        success: true,
+        destination:
+          profile.account_status === "approved"
+            ? "/college/dashboard"
+            : "/organization-application",
+      });
+    }
+
+    // Recruiter accounts require administrator approval.
+    if (profile.role === "recruiter") {
+      return NextResponse.json({
+        success: true,
+        destination:
+          profile.account_status === "approved"
+            ? "/recruiter/dashboard"
+            : "/organization-application",
+      });
+    }
+
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Your account role is not recognized.",
+      },
+      { status: 403 }
+    );
   } catch (error) {
     console.error("Login destination error:", error);
 

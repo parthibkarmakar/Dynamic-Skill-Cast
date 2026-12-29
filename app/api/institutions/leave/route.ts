@@ -1,20 +1,96 @@
+
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient, createSupabaseAdminClient } from "@/lib/supabase-server";
+import {
+  createSupabaseServerClient,
+  createSupabaseAdminClient,
+} from "@/lib/supabase-server";
+
+export const runtime = "nodejs";
 
 export async function POST() {
   try {
+    // 1. Authenticate student
     const session = await createSupabaseServerClient();
-    const { data: { user } } = await session.auth.getUser();
-    if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-    const { data: profile } = await session.from("profiles").select("role,account_status").eq("id", user.id).single();
-    if (profile?.role !== "student" || profile.account_status !== "approved") {
-      return NextResponse.json({ error: "Approved student access is required." }, { status: 403 });
+
+    const {
+      data: { user },
+      error: authError,
+    } = await session.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Sign in required." },
+        { status: 401 }
+      );
     }
+
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Please verify your email first." },
+        { status: 403 }
+      );
+    }
+
+    // 2. Verify student account
+    const { data: profile, error: profileError } =
+      await session
+        .from("profiles")
+        .select("role,account_status,is_suspended")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (profileError) throw profileError;
+
+    if (
+      !profile ||
+      profile.role !== "student" ||
+      profile.account_status !== "approved" ||
+      profile.is_suspended
+    ) {
+      return NextResponse.json(
+        { error: "Approved student access is required." },
+        { status: 403 }
+      );
+    }
+
     const admin = createSupabaseAdminClient();
-    const { error } = await admin.from("institution_members").delete().eq("student_id", user.id);
-    if (error) throw error;
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Could not leave institution." }, { status: 500 });
+
+    // 3. Check existing institution membership
+    const { data: membership, error: membershipError } =
+      await admin
+        .from("institution_members")
+        .select("id,institution_id")
+        .eq("student_id", user.id)
+        .maybeSingle();
+
+    if (membershipError) throw membershipError;
+
+    if (!membership) {
+      return NextResponse.json(
+        { error: "You are not currently a member of an institution." },
+        { status: 404 }
+      );
+    }
+
+    // 4. Remove institution membership
+    const { error: deleteError } = await admin
+      .from("institution_members")
+      .delete()
+      .eq("student_id", user.id)
+      .eq("institution_id", membership.institution_id);
+
+    if (deleteError) throw deleteError;
+
+    return NextResponse.json({
+      success: true,
+      message: "You have successfully left your institution.",
+    });
+  } catch (error) {
+    console.error("Institution leave failed:", error);
+
+    return NextResponse.json(
+      { error: "Could not leave institution. Please try again." },
+      { status: 500 }
+    );
   }
 }

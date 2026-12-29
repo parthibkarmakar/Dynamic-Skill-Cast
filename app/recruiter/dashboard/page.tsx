@@ -1,3 +1,4 @@
+
 import { redirect } from "next/navigation";
 import DashboardFrame from "@/components/DashboardFrame";
 import RecruiterWorkspace from "@/components/RecruiterWorkspace";
@@ -7,14 +8,25 @@ import {
 } from "@/lib/supabase-server";
 import { getCurrentProfile } from "@/lib/roles";
 
+export const dynamic = "force-dynamic";
+
 export default async function RecruiterDashboard() {
   const session = await createSupabaseServerClient();
   const { user, profile } = await getCurrentProfile(session);
 
   if (!user) redirect("/login");
   if (!profile) redirect("/signup");
-  if (profile.is_suspended) redirect("/account-suspended");
-  if (profile.account_status !== "approved") redirect("/pending");
+
+  if (!user.email_confirmed_at) {
+    redirect("/login?auth=email_verification_required");
+  }
+
+  if (
+    profile.is_suspended ||
+    profile.account_status === "suspended"
+  ) {
+    redirect("/account-suspended");
+  }
 
   if (profile.role !== "recruiter") {
     redirect(
@@ -22,6 +34,10 @@ export default async function RecruiterDashboard() {
         ? "/college/dashboard"
         : "/student/dashboard"
     );
+  }
+
+  if (profile.account_status !== "approved") {
+    redirect("/organization-application");
   }
 
   const admin = createSupabaseAdminClient();

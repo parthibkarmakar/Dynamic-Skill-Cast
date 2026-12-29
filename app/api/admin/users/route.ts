@@ -9,6 +9,7 @@ export async function GET(request: Request) {
   try {
     // Verify the logged-in user
     const session = await createSupabaseServerClient();
+
     const {
       data: { user },
     } = await session.auth.getUser();
@@ -17,6 +18,14 @@ export async function GET(request: Request) {
       return NextResponse.json(
         { error: "Sign in required." },
         { status: 401 }
+      );
+    }
+
+    // Require verified email
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Email verification required." },
+        { status: 403 }
       );
     }
 
@@ -29,6 +38,32 @@ export async function GET(request: Request) {
     if (!allowedEmails.includes(user.email.toLowerCase())) {
       return NextResponse.json(
         { error: "Platform administrator access required." },
+        { status: 403 }
+      );
+    }
+
+    const admin = createSupabaseAdminClient();
+
+    // Verify administrator profile and account status
+    const { data: adminProfile, error: adminProfileError } = await admin
+      .from("profiles")
+      .select("id, is_suspended, account_status")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (adminProfileError || !adminProfile) {
+      return NextResponse.json(
+        { error: "Administrator profile could not be verified." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      adminProfile.is_suspended ||
+      adminProfile.account_status === "suspended"
+    ) {
+      return NextResponse.json(
+        { error: "This administrator account is suspended." },
         { status: 403 }
       );
     }
@@ -52,15 +87,11 @@ export async function GET(request: Request) {
       : 20;
 
     // Fetch users using the server-side admin client
-    const admin = createSupabaseAdminClient();
-
     let query = admin
       .from("profiles")
       .select(
         "id, full_name, role, account_status, is_suspended, created_at",
-        {
-            count: "exact",
-        },
+        { count: "exact" }
       )
       .order("created_at", { ascending: false });
 

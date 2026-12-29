@@ -11,9 +11,14 @@ import { getCurrentProfile } from "@/lib/roles";
 
 export default async function PlatformAdminPage() {
   const session = await createSupabaseServerClient();
-  const { user } = await getCurrentProfile(session);
+  const { user, profile } = await getCurrentProfile(session);
 
   if (!user) redirect("/login");
+
+  // Only verified email addresses may access the administrator dashboard.
+  if (!user.email_confirmed_at) {
+    redirect("/login?error=email_not_verified");
+  }
 
   const allowed = (process.env.PLATFORM_ADMIN_EMAILS || "")
     .split(",")
@@ -22,6 +27,15 @@ export default async function PlatformAdminPage() {
 
   if (!user.email || !allowed.includes(user.email.toLowerCase())) {
     redirect("/");
+  }
+
+  // An administrator allowlist does not override account suspension.
+  if (
+    !profile ||
+    profile.is_suspended ||
+    profile.account_status === "suspended"
+  ) {
+    redirect("/account-suspended");
   }
 
   const admin = createSupabaseAdminClient();
@@ -105,10 +119,6 @@ export default async function PlatformAdminPage() {
     ])
   );
 
-  const profileById = new Map(
-    profiles.map((profile) => [profile.id, profile])
-  );
-
   const institutionById = new Map(
     institutions.map((institution) => [
       institution.id,
@@ -143,13 +153,10 @@ export default async function PlatformAdminPage() {
 
   // Account approval queue.
   const pending = profiles.filter(
-    (profile) => profile.account_status === "pending"
+    (profile) =>
+      (profile.role === "college" || profile.role === "recruiter") &&
+      profile.account_status === "pending"
   );
-
-  const pendingWithEmail = pending.map((profile) => ({
-    ...profile,
-    email: emailById.get(profile.id) || "",
-  }));
 
   // Platform-wide account groups.
   const students = profiles.filter(
@@ -311,7 +318,7 @@ export default async function PlatformAdminPage() {
 
         {/* ACCOUNT APPROVALS */}
         <div id="approvals">
-          <AdminApprovals pending={pendingWithEmail} />
+          <AdminApprovals />
         </div>
 
         {/* USER MANAGEMENT */}
@@ -369,7 +376,9 @@ export default async function PlatformAdminPage() {
               <div>
                 <span className="eyebrow">INSTITUTION NETWORK</span>
                 <h2>Colleges & TPOs</h2>
-                <p>{collegeDirectory.length} registered college / TPO accounts</p>
+                <p>
+                  {collegeDirectory.length} registered college / TPO accounts
+                </p>
               </div>
             </div>
 
@@ -422,7 +431,9 @@ export default async function PlatformAdminPage() {
               <div>
                 <span className="eyebrow">HIRING NETWORK</span>
                 <h2>Registered recruiters</h2>
-                <p>{recruiterDirectory.length} recruiter accounts on DSC</p>
+                <p>
+                  {recruiterDirectory.length} recruiter accounts on DSC
+                </p>
               </div>
             </div>
 

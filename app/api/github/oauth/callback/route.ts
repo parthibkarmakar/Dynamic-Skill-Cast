@@ -12,25 +12,39 @@ import { appUrl, requiredEnv } from "@/lib/env";
 
 export const runtime = "nodejs";
 
+type GitHubTokenResponse = {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  refresh_token_expires_in?: number;
+  error?: string;
+  error_description?: string;
+};
+
+type GitHubUser = {
+  id?: number;
+  login?: string;
+};
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 
   const githubError = url.searchParams.get("error");
-  const githubErrorDescription =
-    url.searchParams.get("error_description");
 
   const jar = await cookies();
 
   const savedState = jar.get("dsc_github_oauth_state")?.value;
   const verifier = jar.get("dsc_github_oauth_verifier")?.value;
 
-  // Centralized redirect and OAuth cookie cleanup
-  const redirect = (status: string) => {
-    const destination = new URL("/student/dashboard", url.origin);
+  // Centralized redirect with OAuth cookie cleanup.
+  const redirect = (path: string, status?: string) => {
+    const destination = new URL(path, url.origin);
 
-    destination.searchParams.set("github", status);
+    if (status) {
+      destination.searchParams.set("github", status);
+    }
 
     const response = NextResponse.redirect(destination);
 
@@ -41,24 +55,27 @@ export async function GET(request: Request) {
   };
 
   try {
-    // 1. Handle GitHub authorization errors
+    // 1. Handle GitHub authorization errors.
     if (githubError) {
-      console.error("DSC GitHub authorization rejected:", {
-        error: githubError,
-        description: githubErrorDescription,
-      });
+      console.error("DSC GitHub authorization was rejected.");
 
-      return redirect("oauth_error");
+      return redirect("/student/dashboard", "oauth_error");
     }
 
-    // 2. Validate OAuth callback parameters
-    if (!code || !state || !savedState || state !== savedState || !verifier) {
+    // 2. Validate OAuth state and PKCE verifier.
+    if (
+      !code ||
+      !state ||
+      !savedState ||
+      state !== savedState ||
+      !verifier
+    ) {
       console.error("DSC GitHub OAuth state validation failed.");
 
-      return redirect("state_error");
+      return redirect("/student/dashboard", "state_error");
     }
 
-    // 3. Verify authenticated Supabase user
+    // 3. Authenticate the Supabase user.
     const supabase = await createSupabaseServerClient();
 
     const {
@@ -69,48 +86,44 @@ export async function GET(request: Request) {
     if (authError || !user) {
       console.error("DSC GitHub OAuth: Supabase user unavailable.");
 
-      return NextResponse.redirect(
-        new URL("/login", url.origin)
-      );
+      return redirect("/login");
     }
 
-    // 4. Verify Student account permissions
+    // 4. Require verified email.
+    if (!user.email_confirmed_at) {
+      return redirect("/login", "verify_email");
+    }
+
+    // 5. Verify student profile and account permissions.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("role, account_status, is_suspended")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
 
     if (profileError || !profile) {
-      console.error("DSC GitHub OAuth: Student profile lookup failed:", {
+      console.error("DSC GitHub OAuth: Profile lookup failed.", {
         code: profileError?.code,
       });
 
-      return redirect("profile_error");
+      return redirect("/student/dashboard", "profile_error");
     }
+
     if (profile.is_suspended) {
       console.error("DSC GitHub OAuth: Suspended account denied.");
 
-      const response = NextResponse.redirect(
-        new URL("/account-suspended", url.origin)
-      );
-
-      response.cookies.delete("dsc_github_oauth_state");
-      response.cookies.delete("dsc_github_oauth_verifier");
-
-      return response;
+      return redirect("/account-suspended");
     }
 
-    if (
-      profile.role !== "student" ||
-      profile.account_status !== "approved"
-    ) {
-      console.error("DSC GitHub OAuth: Student access denied.");
-
-      return redirect("student_access_required");
+    if (profile.role !== "student") {
+      return redirect("/student/dashboard", "student_access_required");
     }
 
-    // 5. Exchange authorization code for GitHub access token
+    if (profile.account_status !== "approved") {
+      return redirect("/pending");
+    }
+
+    // 6. Exchange authorization code for GitHub access token.
     const callbackUrl =
       `${appUrl(request.url)}/api/github/oauth/callback`;
 
@@ -133,33 +146,37 @@ export async function GET(request: Request) {
       }
     );
 
-    const tokenPayload = await tokenResponse.json();
+    const tokenPayload =
+      (await tokenResponse.json()) as GitHubTokenResponse;
 
     if (!tokenResponse.ok || !tokenPayload.access_token) {
-      console.error("DSC GitHub OAuth token exchange failed:", {
+      console.error("DSC GitHub OAuth token exchange failed.", {
         status: tokenResponse.status,
         error: tokenPayload.error,
-        error_description: tokenPayload.error_description,
       });
 
-      return redirect("oauth_error");
+      return redirect("/student/dashboard", "oauth_error");
     }
 
-    const accessToken = String(tokenPayload.access_token);
+    const accessToken = tokenPayload.access_token;
 
-    // 6. Retrieve authenticated GitHub identity
-    const githubUser = await githubApi<any>(
+    // 7. Retrieve the authenticated GitHub identity.
+    const githubUser = await githubApi<GitHubUser>(
       "/user",
       accessToken
     );
 
-    if (!githubUser?.id || !githubUser?.login) {
+    if (
+      !githubUser ||
+      !githubUser.id ||
+      !githubUser.login
+    ) {
       console.error("DSC GitHub OAuth: Invalid GitHub user response.");
 
-      return redirect("github_user_error");
+      return redirect("/student/dashboard", "github_user_error");
     }
 
-    // 7. Encrypt credentials before database storage
+    // 8. Encrypt credentials before database storage.
     const now = Date.now();
 
     const admin = createSupabaseAdminClient();
@@ -177,7 +194,7 @@ export async function GET(request: Request) {
 
           user_refresh_token_encrypted:
             tokenPayload.refresh_token
-              ? encryptSecret(String(tokenPayload.refresh_token))
+              ? encryptSecret(tokenPayload.refresh_token)
               : null,
 
           user_token_expires_at:
@@ -207,31 +224,30 @@ export async function GET(request: Request) {
       );
 
     if (saveError) {
-      console.error("DSC GitHub connection database save failed:", {
+      console.error("DSC GitHub connection database save failed.", {
         code: saveError.code,
         message: saveError.message,
       });
 
-      return redirect("save_error");
+      return redirect("/student/dashboard", "save_error");
     }
 
-    // 8. Successful GitHub authorization
-    console.info("DSC GitHub OAuth completed successfully:", {
+    // 9. Successful GitHub authorization.
+    console.info("DSC GitHub OAuth completed successfully.", {
       githubLogin: githubUser.login,
       userId: user.id,
     });
 
-    return redirect("authorized");
-
+    return redirect("/student/dashboard", "authorized");
   } catch (error) {
-    // Do not log access tokens, authorization codes or secrets.
-    console.error("DSC GitHub OAuth callback exception:", {
+    // Never log access tokens, authorization codes or secrets.
+    console.error("DSC GitHub OAuth callback exception.", {
       message:
         error instanceof Error
           ? error.message
           : "Unknown OAuth callback error",
     });
 
-    return redirect("oauth_error");
+    return redirect("/student/dashboard", "oauth_error");
   }
 }
