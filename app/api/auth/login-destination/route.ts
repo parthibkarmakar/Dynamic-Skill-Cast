@@ -52,23 +52,8 @@ export async function GET() {
       });
     }
 
-    // Platform administrator access takes priority over normal roles.
-    const allowedEmails = (
-      process.env.PLATFORM_ADMIN_EMAILS || ""
-    )
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean);
-
-    if (
-      user.email &&
-      allowedEmails.includes(user.email.trim().toLowerCase())
-    ) {
-      return NextResponse.json({
-        success: true,
-        destination: "/admin",
-      });
-    }
+    // Normal login follows the account's actual platform role.
+    // Administrator access is handled separately by /admin/login.
 
     // Students only require verified email.
     if (profile.role === "student") {
@@ -103,7 +88,8 @@ export async function GET() {
     return NextResponse.json(
       {
         success: false,
-        error: "Your account role is not recognized.",
+        error:
+          "Your account role is not recognized. Please use the appropriate login page.",
       },
       { status: 403 }
     );

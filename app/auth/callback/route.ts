@@ -31,7 +31,10 @@ export async function GET(request: Request) {
 
     if (!user || !user.email_confirmed_at) {
       return NextResponse.redirect(
-        new URL("/login?error=email_verification_required", url.origin)
+        new URL(
+          "/login?error=email_verification_required",
+          url.origin
+        )
       );
     }
 
@@ -51,21 +54,8 @@ export async function GET(request: Request) {
       );
     }
 
-    // Platform administrator access takes priority over normal roles.
-    const adminEmails = (
-      process.env.PLATFORM_ADMIN_EMAILS ?? ""
-    )
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean);
-
-    const userEmail = user.email?.trim().toLowerCase();
-
-    if (userEmail && adminEmails.includes(userEmail)) {
-      return NextResponse.redirect(
-        new URL("/admin", url.origin)
-      );
-    }
+    // Normal authentication follows the user's account role.
+    // Administrator authentication is handled by /admin/login.
 
     // Students only require verified email.
     if (profile.role === "student") {
