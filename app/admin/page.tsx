@@ -9,6 +9,7 @@ import {
 import { getCurrentProfile } from "@/lib/roles";
 import AdminProfileChangeRequests from "@/components/AdminProfileChangeRequests";
 import AdminAuditLog from "@/components/AdminAuditLog";
+import AdminAnalytics from "@/components/AdminAnalytics";
 
 export default async function PlatformAdminPage() {
   const session = await createSupabaseServerClient();
@@ -290,6 +291,11 @@ export default async function PlatformAdminPage() {
               <small>Live database count</small>
             </article>
           ))}
+        </div>
+
+        {/* ADVANCED PLATFORM ANALYTICS */}
+        <div id="analytics">
+          <AdminAnalytics />
         </div>
 
         {/* ACCOUNT APPROVALS */}

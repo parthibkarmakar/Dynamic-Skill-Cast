@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -22,6 +21,11 @@ export default function AdminDashboardFrame({
       href: "/admin",
       label: "Overview",
       icon: "◫",
+    },
+    {
+      href: "/admin#analytics",
+      label: "Platform analytics",
+      icon: "▥",
     },
     {
       href: "/admin#approvals",
@@ -89,9 +93,7 @@ export default function AdminDashboardFrame({
         </div>
 
         {/* IMPLEMENTED FEATURES */}
-        <div className="sidebar-label">
-          IMPLEMENTED FEATURES
-        </div>
+        <div className="sidebar-label">IMPLEMENTED FEATURES</div>
 
         <nav className="sidebar-nav">
           {implementedFeatures.map((item) => (
@@ -101,9 +103,7 @@ export default function AdminDashboardFrame({
               {item.label}
 
               {item.count ? (
-                <span className="sidebar-count">
-                  {item.count}
-                </span>
+                <span className="sidebar-count">{item.count}</span>
               ) : null}
             </Link>
           ))}
@@ -111,9 +111,7 @@ export default function AdminDashboardFrame({
 
         {/* UPCOMING FEATURES */}
         <div className="admin-sidebar-upcoming">
-          <div className="sidebar-label">
-            UPCOMING FEATURES
-          </div>
+          <div className="sidebar-label">UPCOMING FEATURES</div>
 
           <div className="admin-sidebar-upcoming-list">
             {upcomingFeatures.map((item) => (
@@ -122,9 +120,7 @@ export default function AdminDashboardFrame({
                 key={item.label}
                 title="Coming soon"
               >
-                <span className="side-icon">
-                  {item.icon}
-                </span>
+                <span className="side-icon">{item.icon}</span>
 
                 <span>{item.label}</span>
               </div>
@@ -143,9 +139,7 @@ export default function AdminDashboardFrame({
           </div>
 
           <div className="user-mini">
-            <div className="avatar">
-              {name.slice(0, 1).toUpperCase()}
-            </div>
+            <div className="avatar">{name.slice(0, 1).toUpperCase()}</div>
 
             <div className="user-mini-copy">
               <b>{name}</b>
