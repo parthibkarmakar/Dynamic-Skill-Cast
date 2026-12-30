@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -32,6 +31,7 @@ export default function StudentWorkspace({
   installationId,
   initialAnalyses,
   institution,
+  joinRequest,
   isProfilePublic,
   isAnalysisPublic,
 }: {
@@ -40,14 +40,16 @@ export default function StudentWorkspace({
   installationId?: number | null;
   initialAnalyses: Analysis[];
   institution?: any;
+  joinRequest?: any;
   isProfilePublic: boolean;
   isAnalysisPublic: boolean;
 }) {
   const router = useRouter();
 
   const [currentInstitution, setCurrentInstitution] = useState(
-    institution || null
+    institution || null,
   );
+  const [requestStatus, setRequestStatus] = useState(joinRequest || null);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [analyses, setAnalyses] = useState(initialAnalyses || []);
   const [loadingRepos, setLoadingRepos] = useState(Boolean(installationId));
@@ -56,7 +58,7 @@ export default function StudentWorkspace({
   const [notice, setNotice] = useState("");
   const [invite, setInvite] = useState("");
   const [batchYear, setBatchYear] = useState(
-    String(new Date().getFullYear() + 1)
+    String(new Date().getFullYear() + 1),
   );
   const [busyJoin, setBusyJoin] = useState(false);
   const [joinConsent, setJoinConsent] = useState(false);
@@ -125,7 +127,7 @@ export default function StudentWorkspace({
 
   const analyze = async (repo: Repo) => {
     const accepted = window.confirm(
-      `Dynamic Skill-Cast will send this repository's metadata, README and a limited selection of source-code excerpts to Google Gemini for assessment. The report is stored in your account. Recruiters can see your assessment only when your profile is public. Your institution can see assessment summaries only when you separately enable institution analysis sharing. Continue with ${repo.full_name}?`
+      `Dynamic Skill-Cast will send this repository's metadata, README and a limited selection of source-code excerpts to Google Gemini for assessment. The report is stored in your account. Recruiters can see your assessment only when your profile is public. Your institution can see assessment summaries only when you separately enable institution analysis sharing. Continue with ${repo.full_name}?`,
     );
 
     if (!accepted) return;
@@ -189,18 +191,23 @@ export default function StudentWorkspace({
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Could not join institution.");
+        throw new Error(data.error || "Could not submit request.");
       }
 
-      setCurrentInstitution({
-        name: data.institutionName,
+      setRequestStatus({
+        id: data.requestId,
+        status: "pending",
+        batch_year: Number(batchYear),
+        institutions: {
+          name: data.institutionName,
+        },
       });
 
       setInvite("");
       setJoinConsent(false);
 
       setNotice(
-        `You joined ${data.institutionName}. Repository assessment sharing remains private until you enable it separately.`
+        `Your request to join ${data.institutionName} has been submitted. Waiting for College/TPO approval.`,
       );
 
       router.refresh();
@@ -214,7 +221,7 @@ export default function StudentWorkspace({
   const leaveInstitution = async () => {
     if (
       !window.confirm(
-        "Leave this institution? Its administrators will no longer be able to access your institution-linked information."
+        "Leave this institution? Its administrators will no longer be able to access your institution-linked information.",
       )
     ) {
       return;
@@ -274,7 +281,7 @@ export default function StudentWorkspace({
       setNotice(
         nextValue
           ? "Your profile is now visible to recruiters."
-          : "Your profile is now private from recruiters."
+          : "Your profile is now private from recruiters.",
       );
     } catch (err: any) {
       setError(err.message);
@@ -285,7 +292,9 @@ export default function StudentWorkspace({
 
   const updateAnalysisVisibility = async (nextValue: boolean) => {
     if (!currentInstitution) {
-      setError("Join an institution before enabling institution analysis sharing.");
+      setError(
+        "Join an institution before enabling institution analysis sharing.",
+      );
       return;
     }
 
@@ -308,7 +317,7 @@ export default function StudentWorkspace({
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Could not update institution analysis sharing."
+          data.error || "Could not update institution analysis sharing.",
         );
       }
 
@@ -317,7 +326,7 @@ export default function StudentWorkspace({
       setNotice(
         nextValue
           ? "Your repository assessment summaries are now shared with your institution."
-          : "Your repository assessment summaries are now private from your institution."
+          : "Your repository assessment summaries are now private from your institution.",
       );
 
       router.refresh();
@@ -334,8 +343,8 @@ export default function StudentWorkspace({
     ? Math.round(
         analyses.reduce(
           (total, analysis) => total + (analysis.readiness_score || 0),
-          0
-        ) / analyses.length
+          0,
+        ) / analyses.length,
       )
     : 0;
 
@@ -495,9 +504,7 @@ export default function StudentWorkspace({
                     onClick={() => analyze(repo)}
                     disabled={!!busyRepo}
                   >
-                    {busyRepo === repo.full_name
-                      ? "Analysing…"
-                      : "Analyse ↗"}
+                    {busyRepo === repo.full_name ? "Analysing…" : "Analyse ↗"}
                   </button>
                 </div>
               ))}
@@ -515,8 +522,8 @@ export default function StudentWorkspace({
             <span className="eyebrow">AI-ASSESSED CAPABILITY</span>
             <h2>Your skill profile</h2>
             <p>
-              Scores represent the evidence found in analysed repositories—not
-              a certification or guarantee of proficiency.
+              Scores represent the evidence found in analysed repositories—not a
+              certification or guarantee of proficiency.
             </p>
           </div>
 
@@ -546,8 +553,8 @@ export default function StudentWorkspace({
               <span className="eyebrow">INSTITUTION PRIVACY</span>
               <h2>Share assessment summaries with your college</h2>
               <p>
-                This setting is separate from recruiter profile visibility.
-                Your college/TPO will only receive your repository assessment
+                This setting is separate from recruiter profile visibility. Your
+                college/TPO will only receive your repository assessment
                 summaries when you enable this option.
               </p>
             </div>
@@ -556,9 +563,7 @@ export default function StudentWorkspace({
               <input
                 type="checkbox"
                 checked={analysisPublic}
-                disabled={
-                  !currentInstitution || analysisVisibilityBusy
-                }
+                disabled={!currentInstitution || analysisVisibilityBusy}
                 onChange={(event) =>
                   updateAnalysisVisibility(event.target.checked)
                 }
@@ -610,10 +615,7 @@ export default function StudentWorkspace({
                 <h3>{analysis.summary}</h3>
 
                 <div className="skill-chips">
-                  {(Array.isArray(analysis.skills)
-                    ? analysis.skills
-                    : []
-                  )
+                  {(Array.isArray(analysis.skills) ? analysis.skills : [])
                     .slice(0, 8)
                     .map((skill: any) => (
                       <span key={skill.name}>
@@ -625,9 +627,7 @@ export default function StudentWorkspace({
                 {analysis.analysis?.strengths?.length > 0 && (
                   <div className="analysis-insight">
                     <b>Strength signals</b>
-                    <p>
-                      {analysis.analysis.strengths.slice(0, 3).join(" · ")}
-                    </p>
+                    <p>{analysis.analysis.strengths.slice(0, 3).join(" · ")}</p>
                   </div>
                 )}
 
@@ -643,8 +643,7 @@ export default function StudentWorkspace({
                 )}
 
                 <small>
-                  Analysed{" "}
-                  {new Date(analysis.created_at).toLocaleDateString()}
+                  Analysed {new Date(analysis.created_at).toLocaleDateString()}
                 </small>
               </article>
             ))}
@@ -658,8 +657,9 @@ export default function StudentWorkspace({
             <span className="eyebrow">COLLEGE CONNECTION</span>
             <h2>Institution</h2>
             <p>
-              Join your college workspace using an invite code shared by your
-              TPO team.
+              Submit your institution invite code. Your membership becomes
+              active only after the College/TPO administrator approves your
+              request.
             </p>
           </div>
         </div>
@@ -673,7 +673,7 @@ export default function StudentWorkspace({
             <div>
               <b>{currentInstitution.name}</b>
               <small>
-                Connected institution · assessment sharing is{" "}
+                Approved institution member · assessment sharing is{" "}
                 {analysisPublic ? "enabled" : "disabled"}
               </small>
             </div>
@@ -686,52 +686,105 @@ export default function StudentWorkspace({
               {leaving ? "Leaving…" : "Leave institution"}
             </button>
           </div>
-        ) : (
-          <form className="form-stack join-consent-form" onSubmit={joinInstitution}>
-            <div className="inline-form join-form">
-              <input
-                value={invite}
-                onChange={(event) => setInvite(event.target.value)}
-                placeholder="Institution invite code"
-                maxLength={24}
-                required
-              />
+        ) : requestStatus?.status === "pending" ? (
+          <div className="connect-panel">
+            <div className="connect-symbol">◷</div>
 
-              <input
-                aria-label="Expected graduation year"
-                type="number"
-                min={new Date().getFullYear() - 2}
-                max={new Date().getFullYear() + 8}
-                value={batchYear}
-                onChange={(event) => setBatchYear(event.target.value)}
-                placeholder="Graduation year"
-                required
-              />
-
-              <button
-                className="button button-dark button-small"
-                disabled={busyJoin || !joinConsent}
-              >
-                {busyJoin ? "Joining…" : "Join institution"}
-              </button>
-            </div>
-
-            <label className="consent-check">
-              <input
-                type="checkbox"
-                checked={joinConsent}
-                onChange={(event) => setJoinConsent(event.target.checked)}
-              />
-
-              <span>
-                I agree to share my name, email and graduation year with this
-                institution's authorized College/TPO administrators so they
-                can manage my institution membership. Repository assessment
-                summaries will remain private unless I separately enable
-                institution analysis sharing.
+            <div>
+              <h3>Institution request pending</h3>
+              <p>
+                Your request to join{" "}
+                <strong>
+                  {requestStatus.institutions?.name || "your institution"}
+                </strong>{" "}
+                has been submitted successfully.
+              </p>
+              <p>
+                Your membership will become active only after the institution's
+                authorized College/TPO administrator approves your request.
+              </p>
+              <span className="status-pill">
+                <i /> Awaiting approval
               </span>
-            </label>
-          </form>
+            </div>
+          </div>
+        ) : (
+          <>
+            {requestStatus?.status === "rejected" && (
+              <div className="connect-panel">
+                <div className="connect-symbol">!</div>
+
+                <div>
+                  <h3>Previous request was rejected</h3>
+                  <p>
+                    Your request to join{" "}
+                    {requestStatus.institutions?.name || "the institution"} was
+                    not approved.
+                  </p>
+
+                  {requestStatus.rejection_reason && (
+                    <p>
+                      <strong>Reason:</strong> {requestStatus.rejection_reason}
+                    </p>
+                  )}
+
+                  <p>
+                    You can submit a new request using an institution invite
+                    code.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <form
+              className="form-stack join-consent-form"
+              onSubmit={joinInstitution}
+            >
+              <div className="inline-form join-form">
+                <input
+                  value={invite}
+                  onChange={(event) => setInvite(event.target.value)}
+                  placeholder="Institution invite code"
+                  maxLength={8}
+                  required
+                />
+
+                <input
+                  aria-label="Expected graduation year"
+                  type="number"
+                  min={new Date().getFullYear() - 2}
+                  max={new Date().getFullYear() + 8}
+                  value={batchYear}
+                  onChange={(event) => setBatchYear(event.target.value)}
+                  placeholder="Graduation year"
+                  required
+                />
+
+                <button
+                  className="button button-dark button-small"
+                  disabled={busyJoin || !joinConsent}
+                >
+                  {busyJoin ? "Submitting…" : "Request to join"}
+                </button>
+              </div>
+
+              <label className="consent-check">
+                <input
+                  type="checkbox"
+                  checked={joinConsent}
+                  onChange={(event) => setJoinConsent(event.target.checked)}
+                />
+
+                <span>
+                  I agree to share my name, email and graduation year with this
+                  institution's authorized College/TPO administrators for
+                  membership verification. Repository assessment summaries
+                  remain private unless I separately enable institution analysis
+                  sharing.
+                </span>
+              </label>
+            </form>
+          </>
         )}
       </section>
     </div>

@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    // 1. Authenticate student.
+    // 1. Authenticate the student.
     const session = await createSupabaseServerClient();
 
     const {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Verify approved, active student account.
+    // 2. Confirm that this is an approved, active student.
     const { data: profile, error: profileError } = await session
       .from("profiles")
       .select("role,account_status,is_suspended")
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Validate request body.
+    // 3. Validate the request body.
     let body: {
       consent?: unknown;
       inviteCode?: unknown;
@@ -79,18 +79,18 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Please confirm that you agree to share your basic profile information with the institution. Assessment sharing is optional and controlled separately.",
+            "Please confirm that you agree to share your basic profile information with the institution. Assessment sharing remains optional.",
         },
         { status: 400 }
       );
     }
 
-    const invite =
+    const inviteCode =
       typeof body.inviteCode === "string"
         ? body.inviteCode.trim().toUpperCase()
         : "";
 
-    if (!/^[A-F0-9]{8}$/.test(invite)) {
+    if (!/^[A-F0-9]{8}$/.test(inviteCode)) {
       return NextResponse.json(
         { error: "Enter a valid 8-character invite code." },
         { status: 400 }
@@ -113,12 +113,13 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
 
-    // 4. Find institution using invite code.
-    const { data: institution, error: institutionError } = await admin
-      .from("institutions")
-      .select("id,name")
-      .eq("invite_code", invite)
-      .maybeSingle();
+    // 4. Find the institution.
+    const { data: institution, error: institutionError } =
+      await admin
+        .from("institutions")
+        .select("id,name,owner_id")
+        .eq("invite_code", inviteCode)
+        .maybeSingle();
 
     if (institutionError) throw institutionError;
 
@@ -129,64 +130,125 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Check whether student already belongs to an institution.
-    const { data: existingMembership, error: membershipError } =
+    // 5. Ensure the institution has an active, approved TPO owner.
+    const { data: institutionOwner, error: ownerError } =
+      await admin
+        .from("profiles")
+        .select("role,account_status,is_suspended")
+        .eq("id", institution.owner_id)
+        .maybeSingle();
+
+    if (ownerError) throw ownerError;
+
+    if (
+      !institutionOwner ||
+      institutionOwner.role !== "college" ||
+      institutionOwner.account_status !== "approved" ||
+      institutionOwner.is_suspended
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This institution is currently unable to accept join requests.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // 6. Check existing institution membership.
+    const { data: membership, error: membershipError } =
       await admin
         .from("institution_members")
-        .select("id,institution_id")
+        .select("institution_id")
         .eq("student_id", user.id)
         .maybeSingle();
 
     if (membershipError) throw membershipError;
 
-    if (existingMembership) {
-      if (existingMembership.institution_id === institution.id) {
-        return NextResponse.json(
-          { error: "You have already joined this institution." },
-          { status: 409 }
-        );
-      }
-
+    if (membership) {
       return NextResponse.json(
         {
           error:
-            "You already belong to another institution. Leave your current institution before joining a new one.",
+            membership.institution_id === institution.id
+              ? "You already belong to this institution."
+              : "You already belong to another institution. Leave your current institution before requesting another.",
         },
         { status: 409 }
       );
     }
 
-    // 6. Reset assessment sharing before creating a new membership.
-    // Joining an institution must never automatically expose assessments.
-    const { error: visibilityError } = await admin
-      .from("profiles")
-      .update({ is_analysis_public: false })
-      .eq("id", user.id);
+    // 7. Prevent multiple pending requests.
+    const { data: existingRequest, error: requestError } =
+      await admin
+        .from("institution_join_requests")
+        .select("id,status,institution_id")
+        .eq("student_id", user.id)
+        .eq("status", "pending")
+        .maybeSingle();
 
-    if (visibilityError) throw visibilityError;
+    if (requestError) throw requestError;
 
-    // 7. Create institution membership.
-    const { error: insertError } = await admin
-      .from("institution_members")
+    if (existingRequest) {
+      return NextResponse.json(
+        {
+          error:
+            existingRequest.institution_id === institution.id
+              ? "Your request to this institution is already pending."
+              : "You already have a pending request to another institution. Wait for its review before applying elsewhere.",
+          status: "pending",
+        },
+        { status: 409 }
+      );
+    }
+
+    // 8. Submit a request. Do NOT create institution membership here.
+    const { data: joinRequest, error: insertError } = await admin
+      .from("institution_join_requests")
       .insert({
         institution_id: institution.id,
         student_id: user.id,
         batch_year: batchYear,
         consented_at: new Date().toISOString(),
-      });
+        status: "pending",
+      })
+      .select("id,status")
+      .single();
 
-    if (insertError) throw insertError;
+    if (insertError) {
+      // Handles simultaneous submissions caught by the unique index.
+      if (insertError.code === "23505") {
+        return NextResponse.json(
+          {
+            error:
+              "You already have a pending institution request.",
+            status: "pending",
+          },
+          { status: 409 }
+        );
+      }
 
-    return NextResponse.json({
-      success: true,
-      institutionName: institution.name,
-      isAnalysisPublic: false,
-    });
-  } catch (error) {
-    console.error("Institution join failed:", error);
+      throw insertError;
+    }
 
     return NextResponse.json(
-      { error: "Could not join institution. Please try again." },
+      {
+        success: true,
+        status: "pending",
+        requestId: joinRequest.id,
+        institutionName: institution.name,
+        message:
+          "Your request has been sent to the institution. You will become a member only after the College/TPO administrator approves it.",
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Institution join request failed:", error);
+
+    return NextResponse.json(
+      {
+        error:
+          "Could not submit your institution request. Please try again.",
+      },
       { status: 500 }
     );
   }

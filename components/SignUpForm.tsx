@@ -32,6 +32,15 @@ export default function SignUpForm() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("student");
 
+  // Student academic details
+  const [institutionName, setInstitutionName] = useState("");
+  const [degree, setDegree] = useState("");
+  const [department, setDepartment] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
+  const [registrationNumber, setRegistrationNumber] = useState("");
+  const [graduationYear, setGraduationYear] = useState("");
+
+  // Organization details
   const [organizationName, setOrganizationName] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [companyLinkedinUrl, setCompanyLinkedinUrl] = useState("");
@@ -54,22 +63,36 @@ export default function SignUpForm() {
       const supabase = createSupabaseBrowserClient();
 
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
-            full_name: fullName,
+            full_name: fullName.trim(),
             role,
-            organization_name: role !== "student" ? organizationName : "",
-            institution_name: role === "college" ? organizationName : "",
-            website_url: role !== "student" ? websiteUrl : "",
+
+            // Student academic information
+            institution_name:
+              role === "student" ? institutionName.trim() : "",
+            degree: role === "student" ? degree.trim() : "",
+            department: role === "student" ? department.trim() : "",
+            university_roll_number:
+              role === "student" ? rollNumber.trim() : "",
+            registration_number:
+              role === "student" ? registrationNumber.trim() : "",
+            graduation_year:
+              role === "student" ? graduationYear : "",
+
+            // Organization information
+            organization_name:
+              role !== "student" ? organizationName.trim() : "",
+            website_url: role !== "student" ? websiteUrl.trim() : "",
             linkedin_company_url:
-              role !== "student" ? companyLinkedinUrl : "",
+              role !== "student" ? companyLinkedinUrl.trim() : "",
             applicant_linkedin_url:
-              role !== "student" ? applicantLinkedinUrl : "",
-            designation: role !== "student" ? designation : "",
-            location: role !== "student" ? location : "",
+              role !== "student" ? applicantLinkedinUrl.trim() : "",
+            designation: role !== "student" ? designation.trim() : "",
+            location: role !== "student" ? location.trim() : "",
           },
         },
       });
@@ -86,7 +109,7 @@ export default function SignUpForm() {
         router.refresh();
       } else {
         setMessage(
-          "Your account request has been created. Check your email to confirm the address before signing in."
+          "Your account has been created. Please check your email and verify your email address before signing in."
         );
       }
     } catch (err: unknown) {
@@ -108,7 +131,7 @@ export default function SignUpForm() {
           id="fullName"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
-          placeholder="Your name"
+          placeholder="Your full name"
           autoComplete="name"
           required
         />
@@ -163,6 +186,98 @@ export default function SignUpForm() {
           ))}
         </div>
       </div>
+
+      {role === "student" && (
+        <section className="form-stack">
+          <div>
+            <span className="eyebrow">ACADEMIC INFORMATION</span>
+            <h3>Tell us about your education</h3>
+            <p className="muted-inline">
+              These details help your college/TPO identify and review
+              your institution membership request. You can leave
+              fields blank if they do not apply.
+            </p>
+          </div>
+
+          <div className="field">
+            <label htmlFor="institutionName">
+              College / University name (Optional)
+            </label>
+            <input
+              id="institutionName"
+              value={institutionName}
+              onChange={(e) => setInstitutionName(e.target.value)}
+              placeholder="Your college or university"
+              autoComplete="organization"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="degree">Degree / Course (Optional)</label>
+            <input
+              id="degree"
+              value={degree}
+              onChange={(e) => setDegree(e.target.value)}
+              placeholder="e.g. B.Tech, BCA, MCA, B.Sc"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="department">Department / Branch (Optional)</label>
+            <input
+              id="department"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              placeholder="e.g. Computer Science, IT, ECE"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="rollNumber">
+              University roll number (Optional)
+            </label>
+            <input
+              id="rollNumber"
+              value={rollNumber}
+              onChange={(e) => setRollNumber(e.target.value)}
+              placeholder="Enter your university roll number"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="registrationNumber">
+              Registration number (Optional)
+            </label>
+            <input
+              id="registrationNumber"
+              value={registrationNumber}
+              onChange={(e) => setRegistrationNumber(e.target.value)}
+              placeholder="Enter your registration number"
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="graduationYear">
+              Expected graduation year (Optional)
+            </label>
+            <input
+              id="graduationYear"
+              type="number"
+              min={new Date().getFullYear() - 5}
+              max={new Date().getFullYear() + 10}
+              value={graduationYear}
+              onChange={(e) => setGraduationYear(e.target.value)}
+              placeholder="e.g. 2027"
+            />
+          </div>
+
+          <p className="inline-note">
+            Student accounts do not require administrator approval.
+            Email verification is mandatory. Institution membership
+            requires separate approval from your College/TPO.
+          </p>
+        </section>
+      )}
 
       {role !== "student" && (
         <>
@@ -262,7 +377,6 @@ export default function SignUpForm() {
       )}
 
       {error && <p className="form-error">{error}</p>}
-
       {message && <p className="form-success">{message}</p>}
 
       <button

@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import Brand from "@/components/Brand";
 import LogoutButton from "@/components/LogoutButton";
@@ -13,6 +14,7 @@ const nav = {
     },
     { href: "/student/dashboard#skills", label: "Skill profile", icon: "◈" },
     { href: "/student/dashboard#institution", label: "Institution", icon: "▦" },
+    { href: "/student/profile", label: "My Profile", icon: "◎" },
   ],
 
   recruiter: [
@@ -65,12 +67,10 @@ export default function DashboardFrame({
 
         <div className="workspace-switch">
           <span className="workspace-avatar">D</span>
-
           <div>
             <strong>DSC Workspace</strong>
             <small>{roleName} portal</small>
           </div>
-
           <span className="workspace-chevron">⌄</span>
         </div>
 
@@ -96,12 +96,10 @@ export default function DashboardFrame({
 
           <div className="user-mini">
             <div className="avatar">{name.slice(0, 1).toUpperCase()}</div>
-
             <div className="user-mini-copy">
               <b>{name}</b>
               <small>{email}</small>
             </div>
-
             <LogoutButton compact />
           </div>
         </div>
@@ -112,7 +110,6 @@ export default function DashboardFrame({
           <Brand />
           <LogoutButton compact />
         </div>
-
         {children}
       </main>
     </div>

@@ -44,6 +44,7 @@ export default async function CollegeDashboard() {
 
   let institution: any = null;
   let students: any[] = [];
+  let pendingRequests: any[] = [];
 
   // Load this TPO's institution.
   const {
@@ -59,8 +60,8 @@ export default async function CollegeDashboard() {
 
   institution = createdInstitution;
 
-  // Load institution members and their sharing preferences.
   if (createdInstitution) {
+    // Load existing institution members.
     const {
       data: members,
       error: membersError,
@@ -73,11 +74,11 @@ export default async function CollegeDashboard() {
 
     if (membersError) throw membersError;
 
-    const ids = (members || []).map(
+    const memberIds = (members || []).map(
       (member) => member.student_id
     );
 
-    if (ids.length > 0) {
+    if (memberIds.length > 0) {
       const [
         { data: studentProfiles, error: profilesError },
         { data: contacts, error: contactsError },
@@ -85,7 +86,7 @@ export default async function CollegeDashboard() {
         admin
           .from("profiles")
           .select("id,full_name,is_analysis_public")
-          .in("id", ids)
+          .in("id", memberIds)
           .eq("role", "student")
           .eq("account_status", "approved")
           .eq("is_suspended", false),
@@ -93,7 +94,7 @@ export default async function CollegeDashboard() {
         admin
           .from("profile_contacts")
           .select("user_id,email")
-          .in("user_id", ids),
+          .in("user_id", memberIds),
       ]);
 
       if (profilesError || contactsError) {
@@ -116,10 +117,11 @@ export default async function CollegeDashboard() {
         ])
       );
 
-      // Only retrieve assessment data for students who explicitly
-      // enabled institution analysis sharing.
+      // Only retrieve assessments explicitly shared by students.
       const sharingStudentIds = (studentProfiles || [])
-        .filter((student) => student.is_analysis_public === true)
+        .filter(
+          (student) => student.is_analysis_public === true
+        )
         .map((student) => student.id);
 
       let analyses: any[] = [];
@@ -157,7 +159,9 @@ export default async function CollegeDashboard() {
       }
 
       students = (members || [])
-        .filter((member) => profileById.has(member.student_id))
+        .filter((member) =>
+          profileById.has(member.student_id)
+        )
         .map((member) => {
           const student: any = profileById.get(
             member.student_id
@@ -177,11 +181,11 @@ export default async function CollegeDashboard() {
             joined_at: member.joined_at,
             batch_year: member.batch_year,
 
-            // Private students receive no assessment information.
             analysis_shared: analysisShared,
             analysis_count: analysisShared
               ? scores.length
               : null,
+
             avg_score:
               analysisShared && scores.length > 0
                 ? Math.round(
@@ -196,10 +200,121 @@ export default async function CollegeDashboard() {
             shortlisted_at: member.shortlisted_at,
           };
         });
+
+    }
+
+    // Load pending join requests for this institution only.
+    const {
+      data: requests,
+      error: requestsError,
+    } = await admin
+      .from("institution_join_requests")
+      .select("id,student_id,batch_year,created_at")
+      .eq("institution_id", createdInstitution.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true });
+
+    if (requestsError) throw requestsError;
+
+    const requestStudentIds = (requests || []).map(
+      (request) => request.student_id
+    );
+
+    if (requestStudentIds.length > 0) {
+      const [
+        { data: applicantProfiles, error: applicantProfilesError },
+        { data: applicantContacts, error: applicantContactsError },
+        { data: academicProfiles, error: academicProfilesError },
+      ] = await Promise.all([
+        admin
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", requestStudentIds)
+          .eq("role", "student")
+          .eq("account_status", "approved")
+          .eq("is_suspended", false),
+
+        admin
+          .from("profile_contacts")
+          .select("user_id,email")
+          .in("user_id", requestStudentIds),
+
+        admin
+          .from("student_academic_profiles")
+          .select(
+            "user_id,institution_name,degree,department,university_roll_number,registration_number,graduation_year"
+          )
+          .in("user_id", requestStudentIds),
+      ]);
+
+      if (
+        applicantProfilesError ||
+        applicantContactsError ||
+        academicProfilesError
+      ) {
+        throw new Error(
+          "Unable to load institution applicant information."
+        );
+      }
+
+      const applicantById = new Map(
+        (applicantProfiles || []).map((item) => [
+          item.id,
+          item,
+        ])
+      );
+
+      const applicantEmailById = new Map(
+        (applicantContacts || []).map((item) => [
+          item.user_id,
+          item.email,
+        ])
+      );
+
+      const academicById = new Map(
+        (academicProfiles || []).map((item) => [
+          item.user_id,
+          item,
+        ])
+      );
+
+      pendingRequests = (requests || [])
+        .filter((request) =>
+          applicantById.has(request.student_id)
+        )
+        .map((request) => {
+          const applicant: any = applicantById.get(
+            request.student_id
+          );
+
+          const academic: any =
+            academicById.get(request.student_id) || {};
+
+          return {
+            id: request.id,
+            student_id: request.student_id,
+            full_name: applicant.full_name || "Student",
+            email:
+              applicantEmailById.get(request.student_id) || "",
+            batch_year: request.batch_year,
+            created_at: request.created_at,
+
+            institution_name:
+              academic.institution_name || "",
+            degree: academic.degree || "",
+            department: academic.department || "",
+            university_roll_number:
+              academic.university_roll_number || "",
+            registration_number:
+              academic.registration_number || "",
+            graduation_year:
+              academic.graduation_year || null,
+          };
+        });
     }
   }
 
-  // Load approved, non-suspended recruiters across DSC.
+  // Load approved, active recruiters across DSC.
   const {
     data: recruiterProfiles,
     error: recruitersError,
@@ -217,7 +332,6 @@ export default async function CollegeDashboard() {
     (recruiter) => recruiter.id
   );
 
-  // Only active job openings are shown to TPOs.
   const { data: activeJobs, error: jobsError } =
     recruiterIds.length
       ? await admin
@@ -284,6 +398,7 @@ export default async function CollegeDashboard() {
       <CollegeWorkspace
         institution={institution}
         students={students}
+        pendingRequests={pendingRequests}
         recruiterDirectory={recruiterDirectory}
       />
     </DashboardFrame>
