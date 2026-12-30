@@ -33,7 +33,7 @@ export default function AdvancedCandidateFilters() {
   useEffect(() => {
     let cancelled = false;
 
-    const loadCandidates = async () => {
+    async function loadCandidates() {
       try {
         const response = await fetch("/api/recruiter/candidates", {
           cache: "no-store",
@@ -61,7 +61,7 @@ export default function AdvancedCandidateFilters() {
       } finally {
         if (!cancelled) setLoading(false);
       }
-    };
+    }
 
     loadCandidates();
 
@@ -74,15 +74,8 @@ export default function AdvancedCandidateFilters() {
     const query = search.trim().toLowerCase();
     const skillQuery = skill.trim().toLowerCase();
 
-    const min = Math.max(
-      0,
-      Math.min(100, Number(minimumScore) || 0)
-    );
-
-    const max = Math.max(
-      0,
-      Math.min(100, Number(maximumScore) || 100)
-    );
+    const min = Math.max(0, Math.min(100, Number(minimumScore) || 0));
+    const max = Math.max(0, Math.min(100, Number(maximumScore) || 100));
 
     return candidates.filter((candidate) => {
       const matchesSearch =
@@ -102,8 +95,7 @@ export default function AdvancedCandidateFilters() {
         candidate.institutionName === institution;
 
       const matchesBatch =
-        batch === "all" ||
-        String(candidate.batchYear) === batch;
+        batch === "all" || String(candidate.batchYear) === batch;
 
       const matchesScore =
         min <= max &&
@@ -138,14 +130,17 @@ export default function AdvancedCandidateFilters() {
   };
 
   return (
-    <section className="content-card" id="advanced-candidate-filters">
+    <section
+      className="content-card recruiter-candidate-section"
+      id="advanced-candidate-filters"
+    >
       <div className="card-heading">
         <div>
           <span className="eyebrow">TALENT DISCOVERY</span>
           <h2>Advanced candidate search</h2>
           <p>
-            Find eligible public student profiles using technical
-            skills, readiness scores, institution and graduation batch.
+            Find eligible public student profiles using technical skills,
+            readiness scores, institution and graduation batch.
           </p>
         </div>
 
@@ -155,19 +150,12 @@ export default function AdvancedCandidateFilters() {
       </div>
 
       {error && (
-        <p role="alert" style={{ color: "#ef4444" }}>
+        <p className="form-error" role="alert">
           {error}
         </p>
       )}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-          gap: 14,
-          marginBottom: 22,
-        }}
-      >
+      <div className="candidate-filter-grid">
         <div className="field">
           <label htmlFor="candidate-search">Name or keyword</label>
           <input
@@ -252,19 +240,11 @@ export default function AdvancedCandidateFilters() {
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12,
-          flexWrap: "wrap",
-          marginBottom: 18,
-        }}
-      >
-        <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>
-          Showing {filteredCandidates.length} of {candidates.length} eligible candidates
-        </p>
+      <div className="candidate-results-line">
+        <span>
+          Showing {filteredCandidates.length} of {candidates.length} eligible
+          candidates
+        </span>
 
         <button
           type="button"
@@ -276,52 +256,74 @@ export default function AdvancedCandidateFilters() {
       </div>
 
       {loading ? (
-        <div className="empty-state">Loading candidate directory...</div>
+        <div className="candidate-empty-state">
+          Loading candidate directory...
+        </div>
       ) : filteredCandidates.length === 0 ? (
-        <div className="empty-state">
+        <div className="candidate-empty-state">
           No candidates match these filters. Try adjusting your search.
         </div>
       ) : (
-        <div className="network-grid">
+        <div className="recruiter-candidate-grid">
           {filteredCandidates.map((candidate) => (
-            <article className="network-card" key={candidate.id}>
-              <div className="network-card-icon">♧</div>
+            <article
+              className="recruiter-candidate-card"
+              key={candidate.id}
+            >
+              <div className="candidate-card-header">
+                <div style={{ display: "flex", gap: 12, minWidth: 0 }}>
+                  <div className="candidate-avatar">
+                    {candidate.name?.charAt(0).toUpperCase() || "S"}
+                  </div>
 
-              <div>
-                <h3>{candidate.name}</h3>
+                  <div style={{ minWidth: 0 }}>
+                    <h3 className="candidate-name">{candidate.name}</h3>
+                    <p className="candidate-headline">
+                      {candidate.headline || "Student profile"}
+                    </p>
+                  </div>
+                </div>
 
-                {candidate.headline && <p>{candidate.headline}</p>}
-
-                <p>
-                  <strong>Institution:</strong>{" "}
-                  {candidate.institutionName}
-                </p>
-
-                <p>
-                  <strong>Graduation batch:</strong>{" "}
-                  {candidate.batchYear ?? "Not provided"}
-                </p>
-
-                <p>
-                  <strong>Readiness:</strong>{" "}
+                <span className="candidate-readiness">
                   {candidate.readinessScore}/100
-                </p>
-
-                {candidate.repository && (
-                  <p>
-                    <strong>Latest repository:</strong>{" "}
-                    {candidate.repository}
-                  </p>
-                )}
-
-                <p style={{ fontSize: 12, opacity: 0.65 }}>
-                  Assessed{" "}
-                  {new Date(candidate.assessedAt).toLocaleDateString()}
-                </p>
+                </span>
               </div>
 
-              {candidate.skills.length > 0 && (
-                <div className="skill-chips">
+              <div className="candidate-detail-list">
+                <div className="candidate-detail">
+                  <span>Institution</span>
+                  <strong>{candidate.institutionName}</strong>
+                </div>
+
+                <div className="candidate-detail">
+                  <span>Graduation batch</span>
+                  <strong>{candidate.batchYear ?? "Not provided"}</strong>
+                </div>
+
+                {candidate.repository && (
+                  <div className="candidate-detail">
+                    <span>Latest repository</span>
+                    <strong>{candidate.repository}</strong>
+                  </div>
+                )}
+              </div>
+
+              <small className="candidate-assessed-date">
+                Assessed{" "}
+                {candidate.assessedAt
+                  ? new Date(candidate.assessedAt).toLocaleDateString(
+                      "en-IN",
+                      {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      }
+                    )
+                  : "Date unavailable"}
+              </small>
+
+              {candidate.skills?.length > 0 && (
+                <div className="candidate-skill-list">
                   {candidate.skills.map((item, index) => (
                     <span key={`${candidate.id}-${item}-${index}`}>
                       {item}

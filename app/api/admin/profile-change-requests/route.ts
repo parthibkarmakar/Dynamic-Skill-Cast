@@ -1,9 +1,9 @@
-
 import { NextResponse } from "next/server";
 import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase-server";
+import { logAdminAuditEvent } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ async function requireAdmin() {
     return {
       response: NextResponse.json(
         { error: "Please sign in to continue." },
-        { status: 401 }
+        { status: 401 },
       ),
     };
   }
@@ -28,14 +28,12 @@ async function requireAdmin() {
     return {
       response: NextResponse.json(
         { error: "Administrator email verification is required." },
-        { status: 403 }
+        { status: 403 },
       ),
     };
   }
 
-  const allowedEmails = (
-    process.env.PLATFORM_ADMIN_EMAILS || ""
-  )
+  const allowedEmails = (process.env.PLATFORM_ADMIN_EMAILS || "")
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
@@ -44,25 +42,24 @@ async function requireAdmin() {
     return {
       response: NextResponse.json(
         { error: "Platform administrator access required." },
-        { status: 403 }
+        { status: 403 },
       ),
     };
   }
 
   const admin = createSupabaseAdminClient();
 
-  const { data: adminProfile, error: adminProfileError } =
-    await admin
-      .from("profiles")
-      .select("id, is_suspended, account_status")
-      .eq("id", user.id)
-      .maybeSingle();
+  const { data: adminProfile, error: adminProfileError } = await admin
+    .from("profiles")
+    .select("id, is_suspended, account_status")
+    .eq("id", user.id)
+    .maybeSingle();
 
   if (adminProfileError || !adminProfile) {
     return {
       response: NextResponse.json(
         { error: "Administrator profile could not be verified." },
-        { status: 403 }
+        { status: 403 },
       ),
     };
   }
@@ -74,7 +71,7 @@ async function requireAdmin() {
     return {
       response: NextResponse.json(
         { error: "Suspended administrators cannot perform this action." },
-        { status: 403 }
+        { status: 403 },
       ),
     };
   }
@@ -83,9 +80,7 @@ async function requireAdmin() {
 }
 
 function cleanText(value: unknown, maxLength: number) {
-  return typeof value === "string"
-    ? value.trim().slice(0, maxLength)
-    : "";
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
 function validHttpUrl(value: string) {
@@ -110,15 +105,13 @@ export async function GET() {
     const { data: requests, error } = await admin
       .from("profile_change_requests")
       .select(
-        "id, user_id, role, proposed_data, status, rejection_reason, reviewed_by, reviewed_at, created_at"
+        "id, user_id, role, proposed_data, status, rejection_reason, reviewed_by, reviewed_at, created_at",
       )
       .order("created_at", { ascending: false });
 
     if (error) throw error;
 
-    const userIds = [
-      ...new Set((requests || []).map((item) => item.user_id)),
-    ];
+    const userIds = [...new Set((requests || []).map((item) => item.user_id))];
 
     const [
       { data: profiles, error: profilesError },
@@ -128,14 +121,14 @@ export async function GET() {
           admin
             .from("profiles")
             .select(
-              "id, full_name, headline, role, account_status, is_suspended"
+              "id, full_name, headline, role, account_status, is_suspended",
             )
             .in("id", userIds),
 
           admin
             .from("organization_applications")
             .select(
-              "user_id, role, organization_name, website_url, linkedin_company_url, applicant_linkedin_url, designation, location, application_status"
+              "user_id, role, organization_name, website_url, linkedin_company_url, applicant_linkedin_url, designation, location, application_status",
             )
             .in("user_id", userIds),
         ])
@@ -147,19 +140,16 @@ export async function GET() {
     if (profilesError) throw profilesError;
     if (applicationsError) throw applicationsError;
 
-    const profileMap = new Map(
-      (profiles || []).map((item) => [item.id, item])
-    );
+    const profileMap = new Map((profiles || []).map((item) => [item.id, item]));
 
     const applicationMap = new Map(
-      (applications || []).map((item) => [item.user_id, item])
+      (applications || []).map((item) => [item.user_id, item]),
     );
 
     const result = (requests || []).map((item) => ({
       ...item,
       profile: profileMap.get(item.user_id) || null,
-      currentApplication:
-        applicationMap.get(item.user_id) || null,
+      currentApplication: applicationMap.get(item.user_id) || null,
     }));
 
     return NextResponse.json({
@@ -171,7 +161,7 @@ export async function GET() {
 
     return NextResponse.json(
       { error: "Could not load profile-change requests." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -189,7 +179,7 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json(
         { error: "Invalid review request." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -197,48 +187,43 @@ export async function POST(request: Request) {
     const decision = cleanText(body.decision, 20);
     const reason = cleanText(body.reason, 1000);
 
-    if (
-      !requestId ||
-      !["approved", "rejected"].includes(decision)
-    ) {
+    if (!requestId || !["approved", "rejected"].includes(decision)) {
       return NextResponse.json(
         { error: "Invalid profile-change decision." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (decision === "rejected" && !reason) {
       return NextResponse.json(
         { error: "Please provide a rejection reason." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const admin = createSupabaseAdminClient();
 
-    const { data: changeRequest, error: requestError } =
-      await admin
-        .from("profile_change_requests")
-        .select("id, user_id, role, proposed_data, status")
-        .eq("id", requestId)
-        .maybeSingle();
+    const { data: changeRequest, error: requestError } = await admin
+      .from("profile_change_requests")
+      .select("id, user_id, role, proposed_data, status")
+      .eq("id", requestId)
+      .maybeSingle();
 
     if (requestError) throw requestError;
 
     if (!changeRequest) {
       return NextResponse.json(
         { error: "Profile-change request not found." },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
     if (changeRequest.status !== "pending") {
       return NextResponse.json(
         {
-          error:
-            "This request has already been reviewed. Refresh the page.",
+          error: "This request has already been reviewed. Refresh the page.",
         },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -259,37 +244,24 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         {
-          error:
-            "The account is no longer eligible for profile changes.",
+          error: "The account is no longer eligible for profile changes.",
         },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
     const now = new Date().toISOString();
 
     if (decision === "approved") {
-      const data = changeRequest.proposed_data as Record<
-        string,
-        unknown
-      >;
+      const data = changeRequest.proposed_data as Record<string, unknown>;
 
       const proposed = {
         full_name: cleanText(data.full_name, 100),
         headline: cleanText(data.headline, 160),
-        organization_name: cleanText(
-          data.organization_name,
-          180
-        ),
+        organization_name: cleanText(data.organization_name, 180),
         website_url: cleanText(data.website_url, 500),
-        linkedin_company_url: cleanText(
-          data.linkedin_company_url,
-          500
-        ),
-        applicant_linkedin_url: cleanText(
-          data.applicant_linkedin_url,
-          500
-        ),
+        linkedin_company_url: cleanText(data.linkedin_company_url, 500),
+        applicant_linkedin_url: cleanText(data.applicant_linkedin_url, 500),
         designation: cleanText(data.designation, 120),
         location: cleanText(data.location, 160),
       };
@@ -303,25 +275,23 @@ export async function POST(request: Request) {
         !validHttpUrl(proposed.website_url) ||
         !validHttpUrl(proposed.linkedin_company_url) ||
         !validHttpUrl(proposed.applicant_linkedin_url) ||
-        (profile.role === "recruiter" &&
-          !proposed.linkedin_company_url)
+        (profile.role === "recruiter" && !proposed.linkedin_company_url)
       ) {
         return NextResponse.json(
           {
             error:
               "The submitted profile details are invalid. The request cannot be approved.",
           },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
       // Check whether an organization application already exists.
-      const { data: application, error: applicationError } =
-        await admin
-          .from("organization_applications")
-          .select("id, role, application_status")
-          .eq("user_id", profile.id)
-          .maybeSingle();
+      const { data: application, error: applicationError } = await admin
+        .from("organization_applications")
+        .select("id, role, application_status")
+        .eq("user_id", profile.id)
+        .maybeSingle();
 
       if (applicationError) throw applicationError;
 
@@ -329,17 +299,15 @@ export async function POST(request: Request) {
       // role and already be approved.
       if (
         application &&
-        (
-          application.role !== profile.role ||
-          application.application_status !== "approved"
-        )
+        (application.role !== profile.role ||
+          application.application_status !== "approved")
       ) {
         return NextResponse.json(
           {
             error:
               "The existing organization application is not approved or does not match this account.",
           },
-          { status: 409 }
+          { status: 409 },
         );
       }
 
@@ -348,12 +316,11 @@ export async function POST(request: Request) {
       let institutionId: string | null = null;
 
       if (profile.role === "college") {
-        const { data: institution, error: institutionError } =
-          await admin
-            .from("institutions")
-            .select("id")
-            .eq("owner_id", profile.id)
-            .maybeSingle();
+        const { data: institution, error: institutionError } = await admin
+          .from("institutions")
+          .select("id")
+          .eq("owner_id", profile.id)
+          .maybeSingle();
 
         if (institutionError) throw institutionError;
 
@@ -363,7 +330,7 @@ export async function POST(request: Request) {
               error:
                 "The College institution record could not be found. No profile changes were applied.",
             },
-            { status: 409 }
+            { status: 409 },
           );
         }
 
@@ -389,10 +356,8 @@ export async function POST(request: Request) {
         role: profile.role,
         organization_name: proposed.organization_name,
         website_url: proposed.website_url,
-        linkedin_company_url:
-          proposed.linkedin_company_url || null,
-        applicant_linkedin_url:
-          proposed.applicant_linkedin_url || null,
+        linkedin_company_url: proposed.linkedin_company_url || null,
+        applicant_linkedin_url: proposed.applicant_linkedin_url || null,
         designation: proposed.designation,
         location: proposed.location,
         application_status: "approved",
@@ -406,10 +371,8 @@ export async function POST(request: Request) {
           .update({
             organization_name: applicationValues.organization_name,
             website_url: applicationValues.website_url,
-            linkedin_company_url:
-              applicationValues.linkedin_company_url,
-            applicant_linkedin_url:
-              applicationValues.applicant_linkedin_url,
+            linkedin_company_url: applicationValues.linkedin_company_url,
+            applicant_linkedin_url: applicationValues.applicant_linkedin_url,
             designation: applicationValues.designation,
             location: applicationValues.location,
             updated_at: now,
@@ -448,21 +411,19 @@ export async function POST(request: Request) {
     }
 
     // Mark the request reviewed after applying the decision.
-    const { data: reviewedRequest, error: reviewError } =
-      await admin
-        .from("profile_change_requests")
-        .update({
-          status: decision,
-          rejection_reason:
-            decision === "rejected" ? reason : null,
-          reviewed_by: auth.user.id,
-          reviewed_at: now,
-          updated_at: now,
-        })
-        .eq("id", requestId)
-        .eq("status", "pending")
-        .select("id, status, reviewed_at")
-        .maybeSingle();
+    const { data: reviewedRequest, error: reviewError } = await admin
+      .from("profile_change_requests")
+      .update({
+        status: decision,
+        rejection_reason: decision === "rejected" ? reason : null,
+        reviewed_by: auth.user.id,
+        reviewed_at: now,
+        updated_at: now,
+      })
+      .eq("id", requestId)
+      .eq("status", "pending")
+      .select("id, status, reviewed_at")
+      .maybeSingle();
 
     if (reviewError) throw reviewError;
 
@@ -472,9 +433,23 @@ export async function POST(request: Request) {
           error:
             "The request status changed during review. Refresh the page and verify the current details.",
         },
-        { status: 409 }
+        { status: 409 },
       );
     }
+
+    // Record the administrator's profile-change decision.
+    await logAdminAuditEvent({
+      adminId: auth.user.id,
+      action: `profile_change.${decision}`,
+      targetType: "profile_change_request",
+      targetId: changeRequest.id,
+      details: {
+        userId: changeRequest.user_id,
+        role: changeRequest.role,
+        decision,
+        reason: decision === "rejected" ? reason : null,
+      },
+    });
 
     return NextResponse.json({
       success: true,
@@ -492,7 +467,7 @@ export async function POST(request: Request) {
         error:
           "Could not process the profile-change request. Please try again.",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

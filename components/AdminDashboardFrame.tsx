@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -16,7 +17,7 @@ export default function AdminDashboardFrame({
   pendingCount?: number;
   children: ReactNode;
 }) {
-  const nav = [
+  const implementedFeatures = [
     {
       href: "/admin",
       label: "Overview",
@@ -40,17 +41,33 @@ export default function AdminDashboardFrame({
     },
     {
       href: "/admin#network",
-      label: "Platform Network",
+      label: "Platform network",
       icon: "◎",
+    },
+    {
+      href: "/admin#audit-logs",
+      label: "Activity logs",
+      icon: "◷",
     },
   ];
 
   const upcomingFeatures = [
-    { label: "Job management", icon: "▤" },
-    { label: "Repository monitoring", icon: "⌘" },
-    { label: "Activity logs", icon: "◷" },
-    { label: "Platform settings", icon: "⚙" },
-    { label: "System health", icon: "◇" },
+    {
+      label: "Admin job management",
+      icon: "▤",
+    },
+    {
+      label: "Repository monitoring",
+      icon: "⌘",
+    },
+    {
+      label: "Platform settings",
+      icon: "⚙",
+    },
+    {
+      label: "System health",
+      icon: "◇",
+    },
   ];
 
   return (
@@ -71,28 +88,44 @@ export default function AdminDashboardFrame({
           <span className="workspace-chevron">⌄</span>
         </div>
 
-        <div className="sidebar-label">PLATFORM</div>
+        {/* IMPLEMENTED FEATURES */}
+        <div className="sidebar-label">
+          IMPLEMENTED FEATURES
+        </div>
 
         <nav className="sidebar-nav">
-          {nav.map((item) => (
+          {implementedFeatures.map((item) => (
             <Link href={item.href} key={item.href}>
               <span className="side-icon">{item.icon}</span>
+
               {item.label}
 
               {item.count ? (
-                <span className="sidebar-count">{item.count}</span>
+                <span className="sidebar-count">
+                  {item.count}
+                </span>
               ) : null}
             </Link>
           ))}
         </nav>
 
+        {/* UPCOMING FEATURES */}
         <div className="admin-sidebar-upcoming">
-          <div className="sidebar-label">COMING NEXT</div>
+          <div className="sidebar-label">
+            UPCOMING FEATURES
+          </div>
 
           <div className="admin-sidebar-upcoming-list">
             {upcomingFeatures.map((item) => (
-              <div className="admin-sidebar-upcoming-item" key={item.label}>
-                <span className="side-icon">{item.icon}</span>
+              <div
+                className="admin-sidebar-upcoming-item"
+                key={item.label}
+                title="Coming soon"
+              >
+                <span className="side-icon">
+                  {item.icon}
+                </span>
+
                 <span>{item.label}</span>
               </div>
             ))}
@@ -102,6 +135,7 @@ export default function AdminDashboardFrame({
         <div className="sidebar-bottom">
           <div className="sidebar-help">
             <span>✦</span>
+
             <div>
               <b>Platform control center</b>
               <small>Manage Dynamic Skill-Cast.</small>
@@ -109,7 +143,9 @@ export default function AdminDashboardFrame({
           </div>
 
           <div className="user-mini">
-            <div className="avatar">{name.slice(0, 1).toUpperCase()}</div>
+            <div className="avatar">
+              {name.slice(0, 1).toUpperCase()}
+            </div>
 
             <div className="user-mini-copy">
               <b>{name}</b>

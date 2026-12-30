@@ -8,6 +8,7 @@ import {
 } from "@/lib/supabase-server";
 import { getCurrentProfile } from "@/lib/roles";
 import AdminProfileChangeRequests from "@/components/AdminProfileChangeRequests";
+import AdminAuditLog from "@/components/AdminAuditLog";
 
 export default async function PlatformAdminPage() {
   const session = await createSupabaseServerClient();
@@ -304,6 +305,11 @@ export default async function PlatformAdminPage() {
         {/* USER MANAGEMENT */}
         <div id="users" style={{ marginTop: "24px" }}>
           <AdminUsers />
+        </div>
+
+        {/* ADMINISTRATOR ACTIVITY LOGS */}
+        <div style={{ marginTop: "24px" }}>
+          <AdminAuditLog />
         </div>
 
         {/* COMPLETE PLATFORM NETWORK */}

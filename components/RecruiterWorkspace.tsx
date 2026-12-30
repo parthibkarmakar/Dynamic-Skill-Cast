@@ -56,8 +56,7 @@ export default function RecruiterWorkspace({
   const [notice, setNotice] = useState("");
 
   const [jobList, setJobList] = useState(jobs);
-  const [shortlistItems, setShortlistItems] =
-    useState(shortlisted || []);
+  const [shortlistItems, setShortlistItems] = useState(shortlisted || []);
 
   const [matchingJob, setMatchingJob] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
@@ -98,15 +97,10 @@ export default function RecruiterWorkspace({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Could not create job."
-        );
+        throw new Error(result.error || "Could not create job.");
       }
 
-      setJobList((old) => [
-        result.job,
-        ...old,
-      ]);
+      setJobList((old) => [result.job, ...old]);
 
       setTitle("");
       setDescription("");
@@ -124,9 +118,7 @@ export default function RecruiterWorkspace({
     setEditingJob(job);
     setEditTitle(job.title || "");
     setEditDescription(job.description || "");
-    setEditSkills(
-      (job.required_skills || []).join(", ")
-    );
+    setEditSkills((job.required_skills || []).join(", "));
     setError("");
     setNotice("");
   };
@@ -142,44 +134,35 @@ export default function RecruiterWorkspace({
     setNotice("");
 
     try {
-      const response = await fetch(
-        `/api/jobs/${editingJob.id}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            title: editTitle,
-            description: editDescription,
-            requiredSkills: editSkills
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean),
-          }),
-        }
-      );
+      const response = await fetch(`/api/jobs/${editingJob.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: editTitle,
+          description: editDescription,
+          requiredSkills: editSkills
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }),
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Could not update job."
-        );
+        throw new Error(result.error || "Could not update job.");
       }
 
       setJobList((old) =>
         old.map((job) =>
-          job.id === editingJob.id
-            ? { ...job, ...result.job }
-            : job
-        )
+          job.id === editingJob.id ? { ...job, ...result.job } : job,
+        ),
       );
 
       setEditingJob(null);
-      setNotice(
-        "Job details updated successfully."
-      );
+      setNotice("Job details updated successfully.");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -189,15 +172,11 @@ export default function RecruiterWorkspace({
 
   // CLOSE / REOPEN JOB
   const toggleJobStatus = async (job: any) => {
-    const action = job.is_active
-      ? "close"
-      : "reopen";
+    const action = job.is_active ? "close" : "reopen";
 
     if (
       !window.confirm(
-        action === "close"
-          ? `Close "${job.title}"?`
-          : `Reopen "${job.title}"?`
+        action === "close" ? `Close "${job.title}"?` : `Reopen "${job.title}"?`,
       )
     ) {
       return;
@@ -208,38 +187,30 @@ export default function RecruiterWorkspace({
     setNotice("");
 
     try {
-      const response = await fetch(
-        `/api/jobs/${job.id}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ action }),
-        }
-      );
+      const response = await fetch(`/api/jobs/${job.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action }),
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error ||
-            "Could not update job status."
-        );
+        throw new Error(result.error || "Could not update job status.");
       }
 
       setJobList((old) =>
         old.map((item) =>
-          item.id === job.id
-            ? { ...item, ...result.job }
-            : item
-        )
+          item.id === job.id ? { ...item, ...result.job } : item,
+        ),
       );
 
       setNotice(
         action === "close"
           ? "Hiring closed successfully."
-          : "Hiring reopened successfully."
+          : "Hiring reopened successfully.",
       );
     } catch (err: any) {
       setError(err.message);
@@ -252,7 +223,7 @@ export default function RecruiterWorkspace({
   const deleteJob = async (job: any) => {
     if (
       !window.confirm(
-        `Permanently delete "${job.title}"? This action cannot be undone.`
+        `Permanently delete "${job.title}"? This action cannot be undone.`,
       )
     ) {
       return;
@@ -263,30 +234,19 @@ export default function RecruiterWorkspace({
     setNotice("");
 
     try {
-      const response = await fetch(
-        `/api/jobs/${job.id}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const response = await fetch(`/api/jobs/${job.id}`, {
+        method: "DELETE",
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Could not delete job."
-        );
+        throw new Error(result.error || "Could not delete job.");
       }
 
-      setJobList((old) =>
-        old.filter((item) => item.id !== job.id)
-      );
+      setJobList((old) => old.filter((item) => item.id !== job.id));
 
-      setShortlistItems((old) =>
-        old.filter(
-          (item) => item.job_id !== job.id
-        )
-      );
+      setShortlistItems((old) => old.filter((item) => item.job_id !== job.id));
 
       if (matchesJobId === job.id) {
         setMatches([]);
@@ -314,32 +274,27 @@ export default function RecruiterWorkspace({
     setNotice("");
 
     try {
-      const response = await fetch(
-        "/api/jobs/match",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            jobId: job.id,
-          }),
-        }
-      );
+      const response = await fetch("/api/jobs/match", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          jobId: job.id,
+        }),
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Could not match candidates."
-        );
+        throw new Error(result.error || "Could not match candidates.");
       }
 
       setMatches(result.matches || []);
 
       if (!result.matches?.length) {
         setNotice(
-          "No eligible public student assessments matched this role yet."
+          "No eligible public student assessments matched this role yet.",
         );
       }
     } catch (err: any) {
@@ -356,36 +311,26 @@ export default function RecruiterWorkspace({
     setNotice("");
 
     try {
-      const response = await fetch(
-        "/api/jobs/shortlist",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            jobId: matchesJobId,
-            studentId,
-          }),
-        }
-      );
+      const response = await fetch("/api/jobs/shortlist", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          jobId: matchesJobId,
+          studentId,
+        }),
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.error ||
-            "Could not shortlist candidate."
-        );
+        throw new Error(result.error || "Could not shortlist candidate.");
       }
 
-      const person = matches.find(
-        (item) => item.studentId === studentId
-      );
+      const person = matches.find((item) => item.studentId === studentId);
 
-      const role = jobList.find(
-        (item) => item.id === matchesJobId
-      );
+      const role = jobList.find((item) => item.id === matchesJobId);
 
       setShortlistItems((old) => [
         {
@@ -394,22 +339,16 @@ export default function RecruiterWorkspace({
           student_id: studentId,
           status: "saved",
           created_at: new Date().toISOString(),
-          student_name:
-            person?.candidate?.name || "Student",
+          student_name: person?.candidate?.name || "Student",
           job_title: role?.title || "Role",
         },
         ...old.filter(
           (item) =>
-            !(
-              item.job_id === matchesJobId &&
-              item.student_id === studentId
-            )
+            !(item.job_id === matchesJobId && item.student_id === studentId),
         ),
       ]);
 
-      setNotice(
-        "Candidate saved to your shortlist."
-      );
+      setNotice("Candidate saved to your shortlist.");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -421,13 +360,11 @@ export default function RecruiterWorkspace({
     <div className="workspace-content">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">
-            RECRUITER WORKSPACE
-          </span>
+          <span className="eyebrow">RECRUITER WORKSPACE</span>
           <h1>Hire with evidence.</h1>
           <p>
-            Find technical capability behind the
-            profile—not just keywords on a resume.
+            Find technical capability behind the profile—not just keywords on a
+            resume.
           </p>
         </div>
 
@@ -439,9 +376,7 @@ export default function RecruiterWorkspace({
       <div className="stats-grid">
         <StatCard
           label="Active openings"
-          value={
-            jobList.filter((j) => j.is_active).length
-          }
+          value={jobList.filter((j) => j.is_active).length}
           caption="Roles you are hiring for"
           glyph="▤"
         />
@@ -467,36 +402,28 @@ export default function RecruiterWorkspace({
           glyph="♧"
         />
       </div>
-      
+
       <RecruiterApplicationsPanel />
       {/* CREATE JOB AND PUBLISHED JOBS */}
       <div className="two-column-layout">
         <section className="content-card" id="roles">
           <div className="card-heading">
             <div>
-              <span className="eyebrow">
-                CREATE AN OPENING
-              </span>
+              <span className="eyebrow">CREATE AN OPENING</span>
               <h2>New job description</h2>
               <p>
-                List the skills that matter. Gemini will
-                compare them against evidence in public
-                student profiles.
+                List the skills that matter. Gemini will compare them against
+                evidence in public student profiles.
               </p>
             </div>
           </div>
 
-          <form
-            className="form-stack compact-form"
-            onSubmit={submit}
-          >
+          <form className="form-stack compact-form" onSubmit={submit}>
             <div className="field">
               <label>Job title</label>
               <input
                 value={title}
-                onChange={(e) =>
-                  setTitle(e.target.value)
-                }
+                onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Junior Full Stack Engineer"
                 required
               />
@@ -507,9 +434,7 @@ export default function RecruiterWorkspace({
               <textarea
                 rows={5}
                 value={description}
-                onChange={(e) =>
-                  setDescription(e.target.value)
-                }
+                onChange={(e) => setDescription(e.target.value)}
                 placeholder="What will this person build? What experience matters?"
                 required
               />
@@ -517,26 +442,18 @@ export default function RecruiterWorkspace({
 
             <div className="field">
               <label>
-                Required skills{" "}
-                <small>(comma-separated)</small>
+                Required skills <small>(comma-separated)</small>
               </label>
               <input
                 value={skills}
-                onChange={(e) =>
-                  setSkills(e.target.value)
-                }
+                onChange={(e) => setSkills(e.target.value)}
                 placeholder="React, TypeScript, SQL, REST APIs"
                 required
               />
             </div>
 
-            <button
-              className="button button-dark"
-              disabled={busy}
-            >
-              {busy
-                ? "Publishing…"
-                : "Publish opening →"}
+            <button className="button button-dark" disabled={busy}>
+              {busy ? "Publishing…" : "Publish opening →"}
             </button>
           </form>
         </section>
@@ -544,58 +461,39 @@ export default function RecruiterWorkspace({
         <section className="content-card">
           <div className="card-heading">
             <div>
-              <span className="eyebrow">
-                YOUR OPENINGS
-              </span>
+              <span className="eyebrow">YOUR OPENINGS</span>
               <h2>Published roles</h2>
-              <p>
-                Manage your openings and run AI evidence
-                matching.
-              </p>
+              <p>Manage your openings and run AI evidence matching.</p>
             </div>
           </div>
 
           {jobList.length === 0 ? (
             <div className="empty-state">
-              No job openings yet. Create your first role
-              to begin matching.
+              No job openings yet. Create your first role to begin matching.
             </div>
           ) : (
             <div className="simple-list">
               {jobList.map((job) => (
-                <article
-                  className="simple-row"
-                  key={job.id}
-                >
+                <article className="simple-row" key={job.id}>
                   <div className="job-info">
                     <b>{job.title}</b>
-                    <p>
-                      {job.required_skills?.join(" · ")}
-                    </p>
+                    <p>{job.required_skills?.join(" · ")}</p>
                     <small>
-                      {new Date(
-                        job.created_at
-                      ).toLocaleDateString()}
+                      {new Date(job.created_at).toLocaleDateString()}
                     </small>
                   </div>
 
                   <div className="role-row-actions">
                     <span className="tag">
-                      {job.is_active
-                        ? "Active"
-                        : "Closed"}
+                      {job.is_active ? "Active" : "Closed"}
                     </span>
 
                     <button
                       className="button button-outline button-small"
-                      disabled={
-                        !!matchingJob || !job.is_active
-                      }
+                      disabled={!!matchingJob || !job.is_active}
                       onClick={() => findMatches(job)}
                     >
-                      {matchingJob === job.id
-                        ? "Matching…"
-                        : "Find matches ✳"}
+                      {matchingJob === job.id ? "Matching…" : "Find matches ✳"}
                     </button>
 
                     <details className="job-actions-menu">
@@ -617,14 +515,10 @@ export default function RecruiterWorkspace({
 
                         <button
                           type="button"
-                          onClick={() =>
-                            toggleJobStatus(job)
-                          }
+                          onClick={() => toggleJobStatus(job)}
                           disabled={!!jobActionBusy}
                         >
-                          {job.is_active
-                            ? "⊖ Close hiring"
-                            : "↻ Reopen hiring"}
+                          {job.is_active ? "⊖ Close hiring" : "↻ Reopen hiring"}
                         </button>
 
                         <button
@@ -639,9 +533,7 @@ export default function RecruiterWorkspace({
                     </details>
                   </div>
 
-                  {jobActionBusy === job.id && (
-                    <small>Updating job…</small>
-                  )}
+                  {jobActionBusy === job.id && <small>Updating job…</small>}
                 </article>
               ))}
             </div>
@@ -650,39 +542,25 @@ export default function RecruiterWorkspace({
       </div>
 
       {error && (
-        <p
-          className="form-error workspace-alert"
-          role="alert"
-        >
+        <p className="form-error workspace-alert" role="alert">
           {error}
         </p>
       )}
 
       {notice && (
-        <p
-          className="form-success workspace-alert"
-          role="status"
-        >
+        <p className="form-success workspace-alert" role="status">
           {notice}
         </p>
       )}
 
       {/* EDIT JOB */}
       {editingJob && (
-        <section
-          className="content-card"
-          id="edit-job"
-        >
+        <section className="content-card" id="edit-job">
           <div className="card-heading">
             <div>
-              <span className="eyebrow">
-                JOB MANAGEMENT
-              </span>
+              <span className="eyebrow">JOB MANAGEMENT</span>
               <h2>Edit job opening</h2>
-              <p>
-                Update the role details and required
-                skills.
-              </p>
+              <p>Update the role details and required skills.</p>
             </div>
 
             <button
@@ -694,17 +572,12 @@ export default function RecruiterWorkspace({
             </button>
           </div>
 
-          <form
-            className="form-stack"
-            onSubmit={saveEdit}
-          >
+          <form className="form-stack" onSubmit={saveEdit}>
             <div className="field">
               <label>Job title</label>
               <input
                 value={editTitle}
-                onChange={(e) =>
-                  setEditTitle(e.target.value)
-                }
+                onChange={(e) => setEditTitle(e.target.value)}
                 minLength={3}
                 maxLength={120}
                 required
@@ -716,9 +589,7 @@ export default function RecruiterWorkspace({
               <textarea
                 rows={6}
                 value={editDescription}
-                onChange={(e) =>
-                  setEditDescription(e.target.value)
-                }
+                onChange={(e) => setEditDescription(e.target.value)}
                 minLength={20}
                 maxLength={5000}
                 required
@@ -726,25 +597,16 @@ export default function RecruiterWorkspace({
             </div>
 
             <div className="field">
-              <label>
-                Required skills (comma-separated)
-              </label>
+              <label>Required skills (comma-separated)</label>
               <input
                 value={editSkills}
-                onChange={(e) =>
-                  setEditSkills(e.target.value)
-                }
+                onChange={(e) => setEditSkills(e.target.value)}
                 required
               />
             </div>
 
-            <button
-              className="button button-dark"
-              disabled={editBusy}
-            >
-              {editBusy
-                ? "Saving changes…"
-                : "Save changes →"}
+            <button className="button button-dark" disabled={editBusy}>
+              {editBusy ? "Saving changes…" : "Save changes →"}
             </button>
           </form>
         </section>
@@ -753,69 +615,57 @@ export default function RecruiterWorkspace({
       <AdvancedCandidateFilters />
 
       {/* DSC NETWORK DIRECTORY */}
-      <section
-        className="content-card"
-        id="network"
-      >
+      <section className="content-card recruiter-network-section" id="network">
         <div className="card-heading">
           <div>
-            <span className="eyebrow">
-              DYNAMIC SKILL-CAST NETWORK
-            </span>
+            <span className="eyebrow">DYNAMIC SKILL-CAST NETWORK</span>
             <h2>Colleges & TPOs</h2>
             <p>
-              Discover approved institutions and their
-              registered TPO accounts on DSC.
+              Discover approved institutions and their registered placement
+              officers on DSC.
             </p>
           </div>
 
-          <span className="tag">
-            {collegeDirectory.length} registered
-          </span>
+          <span className="tag">{collegeDirectory.length} registered</span>
         </div>
 
         {collegeDirectory.length === 0 ? (
           <div className="empty-state">
-            No approved college / TPO accounts are
-            available yet.
+            No approved college / TPO accounts are available yet.
           </div>
         ) : (
-          <div className="network-grid">
+          <div className="recruiter-network-grid">
             {collegeDirectory.map((college) => (
-              <article
-                className="network-card"
-                key={college.id}
-              >
-                <div className="network-card-icon">
-                  ▦
+              <article className="recruiter-network-card" key={college.id}>
+                <div className="recruiter-network-card-header">
+                  <div className="recruiter-network-icon">▦</div>
+                  <span className="recruiter-network-badge">
+                    Approved institution
+                  </span>
                 </div>
 
-                <div>
-                  <h3>{college.institutionName}</h3>
-                  <p>
-                    <strong>TPO:</strong>{" "}
-                    {college.tpoName}
-                  </p>
+                <h3>{college.institutionName}</h3>
 
-                  {college.headline && (
-                    <p>{college.headline}</p>
-                  )}
+                <div className="recruiter-network-tpo">
+                  <span className="recruiter-network-avatar">
+                    {college.tpoName?.charAt(0).toUpperCase() || "T"}
+                  </span>
+                  <div>
+                    <small>PLACEMENT OFFICER</small>
+                    <strong>{college.tpoName}</strong>
+                    {college.headline && <p>{college.headline}</p>}
+                  </div>
                 </div>
 
-                <div className="network-card-stats">
-                  <span>
-                    <strong>
-                      {college.studentCount}
-                    </strong>{" "}
-                    Students
-                  </span>
-
-                  <span>
-                    <strong>
-                      {college.shortlistedCount}
-                    </strong>{" "}
-                    TPO shortlisted
-                  </span>
+                <div className="recruiter-network-stats">
+                  <div>
+                    <strong>{college.studentCount}</strong>
+                    <span>Students</span>
+                  </div>
+                  <div>
+                    <strong>{college.shortlistedCount}</strong>
+                    <span>TPO shortlisted</span>
+                  </div>
                 </div>
               </article>
             ))}
@@ -825,77 +675,68 @@ export default function RecruiterWorkspace({
 
       {/* INDEPENDENT STUDENTS */}
       <section
-        className="content-card"
+        className="content-card recruiter-network-section"
         id="independent-students"
       >
         <div className="card-heading">
           <div>
-            <span className="eyebrow">
-              INDEPENDENT TALENT
-            </span>
+            <span className="eyebrow">INDEPENDENT TALENT</span>
             <h2>Independent Students</h2>
             <p>
-              Discover approved students with public
-              profiles and repository assessments who
-              have not joined an institution.
+              Discover approved students with public profiles and repository
+              assessments who have not joined an institution.
             </p>
           </div>
 
-          <span className="tag">
-            {independentStudents.length} visible
-          </span>
+          <span className="tag">{independentStudents.length} visible</span>
         </div>
 
         {independentStudents.length === 0 ? (
           <div className="empty-state">
-            No eligible independent student profiles
-            are available yet.
+            No eligible independent student profiles are available yet.
           </div>
         ) : (
-          <div className="network-grid">
+          <div className="recruiter-network-grid">
             {independentStudents.map((student) => (
-              <article
-                className="network-card"
-                key={student.id}
-              >
-                <div className="network-card-icon">
-                  ♧
+              <article className="recruiter-network-card" key={student.id}>
+                <div className="recruiter-network-card-header">
+                  <div className="recruiter-network-icon">♧</div>
+                  <span className="recruiter-network-badge">
+                    Independent talent
+                  </span>
                 </div>
 
-                <div>
-                  <h3>{student.name}</h3>
-                  <p>
-                    Independent / Not affiliated
-                  </p>
+                <h3>{student.name}</h3>
 
-                  {student.headline && (
-                    <p>{student.headline}</p>
-                  )}
+                <p className="recruiter-network-headline">
+                  {student.headline || "Student profile"}
+                </p>
 
-                  {student.repository && (
-                    <p>
-                      <strong>Latest repository:</strong>{" "}
-                      {student.repository}
-                    </p>
-                  )}
-
-                  <p>
-                    <strong>Readiness:</strong>{" "}
-                    {student.readinessScore == null
-                      ? "Not scored"
-                      : `${student.readinessScore}/100`}
-                  </p>
-
-                  <p>
-                    <strong>Assessments:</strong>{" "}
-                    {student.assessmentCount}
-                  </p>
+                <div className="recruiter-network-stats">
+                  <div>
+                    <strong>
+                      {student.readinessScore ?? "—"}
+                      {student.readinessScore != null ? "/100" : ""}
+                    </strong>
+                    <span>Readiness score</span>
+                  </div>
+                  <div>
+                    <strong>{student.assessmentCount}</strong>
+                    <span>Assessments</span>
+                  </div>
                 </div>
+
+                {student.repository && (
+                  <div className="recruiter-network-repository">
+                    <small>LATEST REPOSITORY</small>
+                    <strong>{student.repository}</strong>
+                  </div>
+                )}
 
                 {student.skills.length > 0 && (
-                  <div className="skill-chips">
-                    {student.skills.map((skill) => (
-                      <span key={skill}>
+                  <div className="recruiter-network-skills">
+                    {student.skills.map((skill, index) => (
+                      <span key={`${student.id}-${skill}-${index}`}>
                         {skill}
                       </span>
                     ))}
@@ -908,29 +749,22 @@ export default function RecruiterWorkspace({
       </section>
 
       {/* AI MATCH RESULTS */}
-      <section
-        className="content-card"
-        id="talent"
-      >
+      <section className="content-card" id="talent">
         <div className="card-heading">
           <div>
-            <span className="eyebrow">
-              GEMINI MATCH ANALYSIS
-            </span>
+            <span className="eyebrow">GEMINI MATCH ANALYSIS</span>
             <h2>Candidate matches</h2>
             <p>
-              Matching is an advisory signal based on
-              repository evidence, not an automated
-              hiring decision.
+              Matching is an advisory signal based on repository evidence, not
+              an automated hiring decision.
             </p>
           </div>
         </div>
 
         {matches.length === 0 ? (
           <div className="empty-state">
-            Choose “Find matches” on one of your job
-            openings to compare eligible public student
-            profiles.
+            Choose “Find matches” on one of your job openings to compare
+            eligible public student profiles.
           </div>
         ) : (
           <div className="match-list">
@@ -938,30 +772,21 @@ export default function RecruiterWorkspace({
               const isSaved = shortlistItems.some(
                 (item) =>
                   item.job_id === matchesJobId &&
-                  item.student_id === match.studentId
+                  item.student_id === match.studentId,
               );
 
               return (
-                <article
-                  className="match-card"
-                  key={match.studentId}
-                >
+                <article className="match-card" key={match.studentId}>
                   <div className="match-main">
                     <div className="candidate-top">
                       <div className="avatar avatar-large">
-                        {(
-                          match.candidate?.name || "S"
-                        ).slice(0, 1)}
+                        {(match.candidate?.name || "S").slice(0, 1)}
                       </div>
 
-                      <span className="score-chip">
-                        {match.fitScore}% fit
-                      </span>
+                      <span className="score-chip">{match.fitScore}% fit</span>
                     </div>
 
-                    <h3>
-                      {match.candidate?.name || "Student"}
-                    </h3>
+                    <h3>{match.candidate?.name || "Student"}</h3>
 
                     <p>
                       <strong>Institution:</strong>{" "}
@@ -969,43 +794,28 @@ export default function RecruiterWorkspace({
                         "Independent / Not affiliated"}
                     </p>
 
-                    <p>
-                      {match.candidate?.headline}
-                    </p>
+                    <p>{match.candidate?.headline}</p>
 
-                    <p>
-                      {match.candidate?.repository}
-                    </p>
+                    <p>{match.candidate?.repository}</p>
 
-                    <p className="match-rationale">
-                      {match.rationale}
-                    </p>
+                    <p className="match-rationale">{match.rationale}</p>
 
                     <div className="skill-chips">
-                      {match.matchedSkills.map(
-                        (skill) => (
-                          <span
-                            className="positive-chip"
-                            key={skill}
-                          >
-                            ✓ {skill}
-                          </span>
-                        )
-                      )}
+                      {match.matchedSkills.map((skill) => (
+                        <span className="positive-chip" key={skill}>
+                          ✓ {skill}
+                        </span>
+                      ))}
 
                       {match.skillGaps.map((skill) => (
-                        <span key={skill}>
-                          {skill} · gap
-                        </span>
+                        <span key={skill}>{skill} · gap</span>
                       ))}
                     </div>
                   </div>
 
                   <button
                     className="button button-outline button-small"
-                    onClick={() =>
-                      shortlist(match.studentId)
-                    }
+                    onClick={() => shortlist(match.studentId)}
                     disabled={!!saving || isSaved}
                   >
                     {saving === match.studentId
@@ -1022,49 +832,35 @@ export default function RecruiterWorkspace({
       </section>
 
       {/* SAVED CANDIDATES */}
-      <section
-        className="content-card"
-        id="shortlist"
-      >
+      <section className="content-card" id="shortlist">
         <div className="card-heading">
           <div>
-            <span className="eyebrow">
-              YOUR TALENT PIPELINE
-            </span>
+            <span className="eyebrow">YOUR TALENT PIPELINE</span>
             <h2>Saved candidates</h2>
             <p>
-              Keep track of candidates you have
-              shortlisted across your openings.
+              Keep track of candidates you have shortlisted across your
+              openings.
             </p>
           </div>
         </div>
 
         {shortlistItems.length === 0 ? (
           <div className="empty-state">
-            Candidates you save from an AI match will
-            appear here.
+            Candidates you save from an AI match will appear here.
           </div>
         ) : (
           <div className="simple-list">
             {shortlistItems.map((item) => (
-              <article
-                className="simple-row"
-                key={item.id}
-              >
+              <article className="simple-row" key={item.id}>
                 <div>
                   <b>{item.student_name}</b>
                   <p>{item.job_title}</p>
                   <small>
-                    Saved{" "}
-                    {new Date(
-                      item.created_at
-                    ).toLocaleDateString()}
+                    Saved {new Date(item.created_at).toLocaleDateString()}
                   </small>
                 </div>
 
-                <span className="tag">
-                  {item.status}
-                </span>
+                <span className="tag">{item.status}</span>
               </article>
             ))}
           </div>

@@ -35,7 +35,7 @@ export default function RecruiterApplicationsPanel() {
   useEffect(() => {
     let cancelled = false;
 
-    const fetchApplications = async () => {
+    async function fetchApplications() {
       try {
         const response = await fetch("/api/applications", {
           cache: "no-store",
@@ -44,9 +44,7 @@ export default function RecruiterApplicationsPanel() {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            data.error || "Could not load applications."
-          );
+          throw new Error(data.error || "Could not load applications.");
         }
 
         if (!cancelled) {
@@ -61,11 +59,9 @@ export default function RecruiterApplicationsPanel() {
           );
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
-    };
+    }
 
     fetchApplications();
 
@@ -85,21 +81,14 @@ export default function RecruiterApplicationsPanel() {
     try {
       const response = await fetch("/api/applications", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          applicationId,
-          status,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId, status }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "Could not update application."
-        );
+        throw new Error(data.error || "Could not update application.");
       }
 
       setApplications((previous) =>
@@ -125,75 +114,55 @@ export default function RecruiterApplicationsPanel() {
   const filteredApplications =
     filter === "all"
       ? applications
-      : applications.filter(
-          (application) => application.status === filter
-        );
+      : applications.filter((application) => application.status === filter);
 
   const countFor = (status: string) =>
-    applications.filter(
-      (application) => application.status === status
-    ).length;
+    applications.filter((application) => application.status === status).length;
 
   return (
-    <section className="content-card" id="recruiter-applications">
+    <section
+      className="content-card recruiter-applications"
+      id="recruiter-applications"
+    >
       <div className="card-heading">
         <div>
           <span className="eyebrow">HIRING PIPELINE</span>
           <h2>Job applications</h2>
           <p>
-            Review incoming applications and manage candidates
-            throughout your recruitment process.
+            Review incoming applications and manage candidates throughout
+            your recruitment process.
           </p>
         </div>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: "#ef4444", marginBottom: 16 }}>
+        <p className="form-error application-feedback" role="alert">
           {error}
         </p>
       )}
 
       {notice && (
-        <p style={{ color: "#a78bfa", marginBottom: 16 }}>
+        <p className="form-success application-feedback" role="status">
           {notice}
         </p>
       )}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
-          gap: 10,
-          marginBottom: 22,
-        }}
-      >
+      <div className="application-summary-grid">
         {[
-          { label: "Total", value: applications.length },
+          { label: "Total applications", value: applications.length },
           { label: "New", value: countFor("submitted") },
           { label: "Reviewing", value: countFor("reviewing") },
           { label: "Shortlisted", value: countFor("shortlisted") },
           { label: "Selected", value: countFor("selected") },
         ].map((item) => (
-          <div
-            key={item.label}
-            style={{
-              padding: 14,
-              border: "1px solid rgba(167,139,250,0.2)",
-              borderRadius: 12,
-              background: "rgba(255,255,255,0.025)",
-            }}
-          >
-            <p style={{ margin: 0, fontSize: 12, opacity: 0.7 }}>
-              {item.label}
-            </p>
-            <strong style={{ display: "block", fontSize: 23, marginTop: 5 }}>
-              {item.value}
-            </strong>
+          <div className="application-summary" key={item.label}>
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
           </div>
         ))}
       </div>
 
-      <div className="field" style={{ maxWidth: 260, marginBottom: 18 }}>
+      <div className="field" style={{ maxWidth: 280, marginBottom: 20 }}>
         <label htmlFor="application-filter">Filter applications</label>
         <select
           id="application-filter"
@@ -210,98 +179,74 @@ export default function RecruiterApplicationsPanel() {
       </div>
 
       {loading ? (
-        <p>Loading applications...</p>
+        <div className="candidate-empty-state">
+          Loading applications...
+        </div>
       ) : filteredApplications.length === 0 ? (
-        <div
-          style={{
-            padding: 24,
-            textAlign: "center",
-            border: "1px dashed rgba(167,139,250,0.25)",
-            borderRadius: 12,
-          }}
-        >
-          <h3 style={{ marginTop: 0 }}>No applications found</h3>
-          <p style={{ marginBottom: 0, opacity: 0.7 }}>
+        <div className="candidate-empty-state">
+          <strong>No applications found</strong>
+          <p>
             {applications.length === 0
               ? "Applications submitted to your published jobs will appear here."
               : "No applications match the selected status."}
           </p>
         </div>
       ) : (
-        <div style={{ display: "grid", gap: 14 }}>
+        <div style={{ display: "grid", gap: 13 }}>
           {filteredApplications.map((application) => (
-            <article
-              key={application.id}
-              style={{
-                padding: 18,
-                border: "1px solid rgba(167,139,250,0.2)",
-                borderRadius: 14,
-                background: "rgba(255,255,255,0.025)",
-              }}
-            >
+            <article className="application-card" key={application.id}>
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "flex-start",
-                  gap: 12,
+                  gap: 14,
                   flexWrap: "wrap",
                 }}
               >
                 <div>
-                  <h3 style={{ margin: "0 0 5px" }}>
-                    {application.student_name}
-                  </h3>
+                  <h3>{application.student_name}</h3>
 
                   {application.student_headline && (
-                    <p style={{ margin: "0 0 8px", opacity: 0.75 }}>
+                    <p className="application-headline">
                       {application.student_headline}
                     </p>
                   )}
 
-                  <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
-                    Applied for: {application.job_title}
-                  </p>
-
-                  <p style={{ margin: "5px 0 0", fontSize: 12, opacity: 0.6 }}>
-                    Received{" "}
-                    {new Date(application.created_at).toLocaleDateString()}
-                  </p>
+                  <div className="application-meta">
+                    <span>
+                      Applied for: <strong>{application.job_title}</strong>
+                    </span>
+                    <span>
+                      Received{" "}
+                      {new Date(application.created_at).toLocaleDateString(
+                        "en-IN",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        }
+                      )}
+                    </span>
+                  </div>
                 </div>
 
-                <span className="status-pill">
+                <span className="application-status-badge">
                   {statuses.find(
                     (item) => item.value === application.status
                   )?.label || application.status}
                 </span>
               </div>
 
-              <div
-                style={{
-                  marginTop: 16,
-                  padding: 14,
-                  borderRadius: 10,
-                  background: "rgba(0,0,0,0.12)",
-                }}
-              >
-                <strong style={{ fontSize: 13 }}>Cover letter</strong>
-                <p
-                  style={{
-                    margin: "8px 0 0",
-                    lineHeight: 1.65,
-                    whiteSpace: "pre-wrap",
-                    opacity: application.cover_letter ? 0.9 : 0.6,
-                  }}
-                >
+              <div className="cover-letter-box">
+                <strong>Cover letter</strong>
+                <p>
                   {application.cover_letter ||
                     "The student did not provide a cover letter."}
                 </p>
               </div>
 
-              <div
-                className="field"
-                style={{ maxWidth: 280, marginTop: 16, marginBottom: 0 }}
-              >
+              <div className="field application-status-field">
                 <label htmlFor={`status-${application.id}`}>
                   Update application status
                 </label>

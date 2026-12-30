@@ -4,6 +4,7 @@ import {
   createSupabaseAdminClient,
   createSupabaseServerClient,
 } from "@/lib/supabase-server";
+import { logAdminAuditEvent } from "@/lib/admin-audit";
 
 export const dynamic = "force-dynamic";
 
@@ -326,7 +327,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: application, error: applicationError } = await admin
+    const {
+      data: application,
+      error: applicationError,
+    } = await admin
       .from("organization_applications")
       .select(
         "id, role, organization_name, website_url, linkedin_company_url, designation, location, application_status, rejection_reason, reviewed_by, reviewed_at, updated_at"
@@ -436,19 +440,21 @@ export async function POST(request: Request) {
     }
 
     // Update only if the account is still eligible for review.
-    const { data: updatedProfile, error: updateProfileError } =
-      await admin
-        .from("profiles")
-        .update({
-          account_status: profileStatus,
-          approved_at: decision === "approved" ? now : null,
-        })
-        .eq("id", userId)
-        .eq("is_suspended", false)
-        .in("account_status", ["pending", "rejected"])
-        .in("role", ["college", "recruiter"])
-        .select("id")
-        .maybeSingle();
+    const {
+      data: updatedProfile,
+      error: updateProfileError,
+    } = await admin
+      .from("profiles")
+      .update({
+        account_status: profileStatus,
+        approved_at: decision === "approved" ? now : null,
+      })
+      .eq("id", userId)
+      .eq("is_suspended", false)
+      .in("account_status", ["pending", "rejected"])
+      .in("role", ["college", "recruiter"])
+      .select("id")
+      .maybeSingle();
 
     if (updateProfileError || !updatedProfile) {
       // Restore the previous application review state.
@@ -480,6 +486,21 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
+
+    // Record the administrator's decision in the audit log.
+    await logAdminAuditEvent({
+      adminId: auth.user.id,
+      action: `organization.${decision}`,
+      targetType: "organization_application",
+      targetId: application.id,
+      details: {
+        userId,
+        role: profile.role,
+        organizationName: application.organization_name,
+        decision,
+        reason: decision === "approved" ? null : reason,
+      },
+    });
 
     return NextResponse.json({
       success: true,

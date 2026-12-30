@@ -4,6 +4,7 @@ import {
   createSupabaseServerClient,
   createSupabaseAdminClient,
 } from "@/lib/supabase-server";
+import { logAdminAuditEvent } from "@/lib/admin-audit";
 
 export async function PATCH(request: Request) {
   try {
@@ -111,7 +112,7 @@ export async function PATCH(request: Request) {
     // 5. Verify the target account
     const { data: target, error: targetError } = await admin
       .from("profiles")
-      .select("id, role")
+      .select("id, role, is_suspended")
       .eq("id", userId)
       .maybeSingle();
 
@@ -161,6 +162,19 @@ export async function PATCH(request: Request) {
         { status: 404 }
       );
     }
+
+    // 8. Record the administrator's action
+    await logAdminAuditEvent({
+      adminId: user.id,
+      action: suspended ? "user.suspended" : "user.reactivated",
+      targetType: "profile",
+      targetId: updated.id,
+      details: {
+        role: target.role,
+        previousSuspensionStatus: target.is_suspended,
+        newSuspensionStatus: updated.is_suspended,
+      },
+    });
 
     return NextResponse.json({
       success: true,
