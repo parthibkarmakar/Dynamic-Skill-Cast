@@ -1,4 +1,8 @@
 
+# ==========================================
+# DYNAMIC SKILL-CAST — GIT IGNORE
+# ==========================================
+
 # Dependencies
 node_modules/
 
@@ -40,3 +44,5 @@ desktop.ini
 
 # Editor settings
 .idea/
+
+# ==========================================
