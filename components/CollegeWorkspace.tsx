@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useState } from "react";
 import StatCard from "@/components/StatCard";
+import CollegePlacementAnalytics from "@/components/CollegePlacementAnalytics";
 
 type RecruiterJob = {
   id: string;
@@ -533,6 +533,9 @@ export default function CollegeWorkspace({
             />
           </div>
 
+          {/* PLACEMENT & HIRING ANALYTICS */}
+          <CollegePlacementAnalytics />
+
           {/* BATCH INSIGHTS */}
           <section className="content-card" id="insights">
             <div className="card-heading">
@@ -728,9 +731,7 @@ export default function CollegeWorkspace({
 
                           <td>
                             {student.joined_at
-                              ? new Date(
-                                  student.joined_at,
-                                ).toLocaleDateString()
+                              ? new Date(student.joined_at).toLocaleDateString()
                               : "—"}
                           </td>
 
