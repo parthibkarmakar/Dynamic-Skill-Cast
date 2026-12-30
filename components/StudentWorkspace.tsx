@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import StatCard from "@/components/StatCard";
+import StudentApplicationsPanel from "@/components/StudentApplicationsPanel";
 
 type Repo = {
   id: number;
@@ -390,7 +391,8 @@ export default function StudentWorkspace({
           glyph="↗"
         />
       </div>
-
+      
+      <StudentApplicationsPanel />
       <section className="content-card github-card" id="repositories">
         <div className="card-heading">
           <div>

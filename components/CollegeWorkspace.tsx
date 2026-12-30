@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -43,6 +44,25 @@ export default function CollegeWorkspace({
   const [requestMessage, setRequestMessage] = useState("");
   const [shortlistBusy, setShortlistBusy] = useState<string | null>(null);
   const [shortlistMessage, setShortlistMessage] = useState("");
+  const [selectedBatch, setSelectedBatch] = useState("all");
+  const [removeBusy, setRemoveBusy] = useState<string | null>(null);
+  const [removeMessage, setRemoveMessage] = useState("");
+
+  const availableBatches = Array.from(
+    new Set(
+      students
+        .map((student) => student.batch_year)
+        .filter((year) => year !== null && year !== undefined && year !== "")
+        .map(String),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredStudents =
+    selectedBatch === "all"
+      ? students
+      : students.filter(
+          (student) => String(student.batch_year) === selectedBatch,
+        );
 
   const shortlistedCount = students.filter(
     (student) => student.is_shortlisted,
@@ -248,6 +268,48 @@ export default function CollegeWorkspace({
       setShortlistMessage(err.message);
     } finally {
       setShortlistBusy(null);
+    }
+  };
+
+  // REMOVE STUDENT FROM INSTITUTION
+  const removeStudent = async (student: any) => {
+    const confirmed = window.confirm(
+      `Remove ${student.full_name} from your institution? Their DSC account and assessment history will remain intact.`,
+    );
+
+    if (!confirmed) return;
+
+    setRemoveBusy(student.id);
+    setRemoveMessage("");
+
+    try {
+      const response = await fetch("/api/college/students/remove", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          studentId: student.id,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Could not remove student.");
+      }
+
+      setStudents((current) =>
+        current.filter((item) => item.id !== student.id),
+      );
+
+      setRemoveMessage(
+        `${student.full_name} has been removed from your institution.`,
+      );
+    } catch (err: any) {
+      setRemoveMessage(err.message);
+    } finally {
+      setRemoveBusy(null);
     }
   };
 
@@ -534,6 +596,30 @@ export default function CollegeWorkspace({
               </div>
             </div>
 
+            {/* BATCH FILTER */}
+            <div
+              className="field"
+              style={{ maxWidth: "280px", marginBottom: "20px" }}
+            >
+              <label htmlFor="student-batch-filter">
+                Filter by graduation batch
+              </label>
+
+              <select
+                id="student-batch-filter"
+                value={selectedBatch}
+                onChange={(e) => setSelectedBatch(e.target.value)}
+              >
+                <option value="all">All batches</option>
+
+                {availableBatches.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {shortlistMessage && (
               <p
                 className={
@@ -548,6 +634,19 @@ export default function CollegeWorkspace({
               </p>
             )}
 
+            {removeMessage && (
+              <p
+                className={
+                  removeMessage.includes("removed")
+                    ? "form-success"
+                    : "form-error"
+                }
+                role="status"
+              >
+                {removeMessage}
+              </p>
+            )}
+
             {students.length === 0 ? (
               <div className="empty-state">
                 No students have joined yet. Share the invite code with your
@@ -555,6 +654,11 @@ export default function CollegeWorkspace({
               </div>
             ) : (
               <div className="table-wrap">
+                <p>
+                  Showing <strong>{filteredStudents.length}</strong> of{" "}
+                  <strong>{students.length}</strong> students
+                </p>
+
                 <table>
                   <thead>
                     <tr>
@@ -569,72 +673,105 @@ export default function CollegeWorkspace({
                   </thead>
 
                   <tbody>
-                    {students.map((student: any) => (
-                      <tr key={student.id}>
-                        <td>
-                          <b>{student.full_name}</b>
-                          <small>{student.email}</small>
-                        </td>
-
-                        <td>
-                          {student.analysis_shared
-                            ? (student.analysis_count ?? 0)
-                            : "Private"}
-                        </td>
-
-                        <td>{student.batch_year || "—"}</td>
-
-                        <td>
-                          {student.analysis_shared ? (
-                            student.avg_score !== null &&
-                            student.avg_score !== undefined ? (
-                              <span className="score-chip">
-                                {student.avg_score}/100
-                              </span>
-                            ) : (
-                              "No assessments"
-                            )
-                          ) : (
-                            <span className="tag">Private</span>
-                          )}
-                        </td>
-
-                        <td>
-                          {student.is_shortlisted ? (
-                            <span className="status-pill">
-                              <i /> Shortlisted
-                            </span>
-                          ) : (
-                            <span className="tag">Not shortlisted</span>
-                          )}
-                        </td>
-
-                        <td>
-                          {student.joined_at
-                            ? new Date(student.joined_at).toLocaleDateString()
-                            : "—"}
-                        </td>
-
-                        <td>
-                          <button
-                            type="button"
-                            className={
-                              student.is_shortlisted
-                                ? "button button-secondary"
-                                : "button button-dark"
-                            }
-                            disabled={shortlistBusy === student.id}
-                            onClick={() => toggleShortlist(student)}
-                          >
-                            {shortlistBusy === student.id
-                              ? "Updating…"
-                              : student.is_shortlisted
-                                ? "Remove shortlist"
-                                : "Shortlist"}
-                          </button>
+                    {filteredStudents.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          style={{
+                            textAlign: "center",
+                            padding: "24px",
+                          }}
+                        >
+                          No students found in this batch.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      filteredStudents.map((student: any) => (
+                        <tr key={student.id}>
+                          <td>
+                            <b>{student.full_name}</b>
+                            <small>{student.email}</small>
+                          </td>
+
+                          <td>
+                            {student.analysis_shared
+                              ? (student.analysis_count ?? 0)
+                              : "Private"}
+                          </td>
+
+                          <td>{student.batch_year || "—"}</td>
+
+                          <td>
+                            {student.analysis_shared ? (
+                              student.avg_score !== null &&
+                              student.avg_score !== undefined ? (
+                                <span className="score-chip">
+                                  {student.avg_score}/100
+                                </span>
+                              ) : (
+                                "No assessments"
+                              )
+                            ) : (
+                              <span className="tag">Private</span>
+                            )}
+                          </td>
+
+                          <td>
+                            {student.is_shortlisted ? (
+                              <span className="status-pill">
+                                <i /> Shortlisted
+                              </span>
+                            ) : (
+                              <span className="tag">Not shortlisted</span>
+                            )}
+                          </td>
+
+                          <td>
+                            {student.joined_at
+                              ? new Date(
+                                  student.joined_at,
+                                ).toLocaleDateString()
+                              : "—"}
+                          </td>
+
+                          <td>
+                            <div className="role-row-actions">
+                              <button
+                                type="button"
+                                className={
+                                  student.is_shortlisted
+                                    ? "button button-secondary"
+                                    : "button button-dark"
+                                }
+                                disabled={
+                                  shortlistBusy !== null || removeBusy !== null
+                                }
+                                onClick={() => toggleShortlist(student)}
+                              >
+                                {shortlistBusy === student.id
+                                  ? "Updating…"
+                                  : student.is_shortlisted
+                                    ? "Remove shortlist"
+                                    : "Shortlist"}
+                              </button>
+
+                              <button
+                                type="button"
+                                className="button button-outline"
+                                disabled={
+                                  removeBusy !== null || shortlistBusy !== null
+                                }
+                                onClick={() => removeStudent(student)}
+                              >
+                                {removeBusy === student.id
+                                  ? "Removing…"
+                                  : "Remove student"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

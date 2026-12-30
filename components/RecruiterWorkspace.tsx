@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import StatCard from "@/components/StatCard";
+import RecruiterApplicationsPanel from "@/components/RecruiterApplicationsPanel";
+import AdvancedCandidateFilters from "@/components/AdvancedCandidateFilters";
 
 type Match = {
   studentId: string;
@@ -465,7 +467,8 @@ export default function RecruiterWorkspace({
           glyph="♧"
         />
       </div>
-
+      
+      <RecruiterApplicationsPanel />
       {/* CREATE JOB AND PUBLISHED JOBS */}
       <div className="two-column-layout">
         <section className="content-card" id="roles">
@@ -746,6 +749,8 @@ export default function RecruiterWorkspace({
           </form>
         </section>
       )}
+
+      <AdvancedCandidateFilters />
 
       {/* DSC NETWORK DIRECTORY */}
       <section
