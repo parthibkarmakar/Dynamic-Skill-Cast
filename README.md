@@ -159,3 +159,21 @@ npm run build
 ```
 
 Also verify authentication, role-based access, student sharing preferences, institution membership, recruiter visibility, and administrator suspension/reactivation workflows before deployment.
+
+
+## Project Documentation
+
+The following documents describe the project's development,
+security, licensing, and collaboration policies.
+
+- [License](LICENSE) — Proprietary software. All Rights Reserved.
+- [Contributing Guidelines](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+
+Additional repository configuration:
+
+- `.gitignore` — Excludes sensitive and generated files.
+- `.gitattributes` — Maintains consistent Git file handling.
+- `.editorconfig` — Maintains consistent editor settings.
