@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import Brand from "@/components/Brand";
 import LogoutButton from "@/components/LogoutButton";
@@ -26,6 +25,11 @@ const nav = {
       icon: "⌕",
     },
     { href: "/recruiter/dashboard#network", label: "DSC Network", icon: "◎" },
+    {
+      href: "/organization-profile",
+      label: "Organization Profile",
+      icon: "◎",
+    },
   ],
 
   college: [
@@ -36,6 +40,11 @@ const nav = {
       href: "/college/dashboard#recruiters",
       label: "Recruiters on DSC",
       icon: "▤",
+    },
+    {
+      href: "/organization-profile",
+      label: "Organization Profile",
+      icon: "◎",
     },
   ],
 };

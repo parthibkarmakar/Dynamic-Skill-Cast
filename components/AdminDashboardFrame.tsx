@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -28,6 +27,11 @@ export default function AdminDashboardFrame({
       label: "Account approvals",
       icon: "✓",
       count: pendingCount,
+    },
+    {
+      href: "/admin#profile-change-requests",
+      label: "Profile change requests",
+      icon: "✎",
     },
     {
       href: "/admin#users",
@@ -76,9 +80,7 @@ export default function AdminDashboardFrame({
               {item.label}
 
               {item.count ? (
-                <span className="sidebar-count">
-                  {item.count}
-                </span>
+                <span className="sidebar-count">{item.count}</span>
               ) : null}
             </Link>
           ))}
@@ -89,10 +91,7 @@ export default function AdminDashboardFrame({
 
           <div className="admin-sidebar-upcoming-list">
             {upcomingFeatures.map((item) => (
-              <div
-                className="admin-sidebar-upcoming-item"
-                key={item.label}
-              >
+              <div className="admin-sidebar-upcoming-item" key={item.label}>
                 <span className="side-icon">{item.icon}</span>
                 <span>{item.label}</span>
               </div>
@@ -110,9 +109,7 @@ export default function AdminDashboardFrame({
           </div>
 
           <div className="user-mini">
-            <div className="avatar">
-              {name.slice(0, 1).toUpperCase()}
-            </div>
+            <div className="avatar">{name.slice(0, 1).toUpperCase()}</div>
 
             <div className="user-mini-copy">
               <b>{name}</b>

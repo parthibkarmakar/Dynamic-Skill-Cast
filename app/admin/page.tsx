@@ -1,4 +1,3 @@
-
 import { redirect } from "next/navigation";
 import AdminUsers from "@/components/AdminUsers";
 import AdminApprovals from "@/components/AdminApprovals";
@@ -8,6 +7,7 @@ import {
   createSupabaseAdminClient,
 } from "@/lib/supabase-server";
 import { getCurrentProfile } from "@/lib/roles";
+import AdminProfileChangeRequests from "@/components/AdminProfileChangeRequests";
 
 export default async function PlatformAdminPage() {
   const session = await createSupabaseServerClient();
@@ -51,7 +51,7 @@ export default async function PlatformAdminPage() {
     admin
       .from("profiles")
       .select(
-        "id,full_name,headline,role,account_status,is_suspended,is_profile_public,created_at"
+        "id,full_name,headline,role,account_status,is_suspended,is_profile_public,created_at",
       )
       .order("created_at", { ascending: false }),
 
@@ -62,14 +62,12 @@ export default async function PlatformAdminPage() {
     admin
       .from("institution_members")
       .select(
-        "id,institution_id,student_id,batch_year,is_shortlisted,joined_at"
+        "id,institution_id,student_id,batch_year,is_shortlisted,joined_at",
       ),
 
     admin
       .from("jobs")
-      .select(
-        "id,title,recruiter_id,required_skills,is_active,created_at"
-      ),
+      .select("id,title,recruiter_id,required_skills,is_active,created_at"),
 
     admin
       .from("repository_analyses")
@@ -87,7 +85,7 @@ export default async function PlatformAdminPage() {
   if (results.some((result) => result.error)) {
     console.error(
       "Admin platform directory loading failed:",
-      results.map((result) => result.error?.message).filter(Boolean)
+      results.map((result) => result.error?.message).filter(Boolean),
     );
 
     throw new Error("Unable to load administrator dashboard data.");
@@ -113,31 +111,21 @@ export default async function PlatformAdminPage() {
   }
 
   const emailById = new Map(
-    (contacts || []).map((contact) => [
-      contact.user_id,
-      contact.email,
-    ])
+    (contacts || []).map((contact) => [contact.user_id, contact.email]),
   );
 
   const institutionById = new Map(
-    institutions.map((institution) => [
-      institution.id,
-      institution,
-    ])
+    institutions.map((institution) => [institution.id, institution]),
   );
 
   const institutionByOwner = new Map(
-    institutions.map((institution) => [
-      institution.owner_id,
-      institution,
-    ])
+    institutions.map((institution) => [institution.owner_id, institution]),
   );
 
   const membershipsByStudent = new Map<string, any[]>();
 
   for (const membership of memberships) {
-    const current =
-      membershipsByStudent.get(membership.student_id) || [];
+    const current = membershipsByStudent.get(membership.student_id) || [];
 
     current.push(membership);
     membershipsByStudent.set(membership.student_id, current);
@@ -155,30 +143,24 @@ export default async function PlatformAdminPage() {
   const pending = profiles.filter(
     (profile) =>
       (profile.role === "college" || profile.role === "recruiter") &&
-      profile.account_status === "pending"
+      profile.account_status === "pending",
   );
 
   // Platform-wide account groups.
-  const students = profiles.filter(
-    (profile) => profile.role === "student"
-  );
+  const students = profiles.filter((profile) => profile.role === "student");
 
-  const recruiters = profiles.filter(
-    (profile) => profile.role === "recruiter"
-  );
+  const recruiters = profiles.filter((profile) => profile.role === "recruiter");
 
-  const colleges = profiles.filter(
-    (profile) => profile.role === "college"
-  );
+  const colleges = profiles.filter((profile) => profile.role === "college");
 
   const approvedCount = profiles.filter(
-    (profile) => profile.account_status === "approved"
+    (profile) => profile.account_status === "approved",
   ).length;
 
   const activeJobs = jobs.filter((job) => job.is_active);
 
   const suspendedCount = profiles.filter(
-    (profile) => profile.is_suspended
+    (profile) => profile.is_suspended,
   ).length;
 
   // College / TPO directory.
@@ -187,8 +169,7 @@ export default async function PlatformAdminPage() {
 
     const members = institution
       ? memberships.filter(
-          (membership) =>
-            membership.institution_id === institution.id
+          (membership) => membership.institution_id === institution.id,
         )
       : [];
 
@@ -201,9 +182,8 @@ export default async function PlatformAdminPage() {
       isSuspended: college.is_suspended,
       institutionName: institution?.name || "Workspace not created",
       studentCount: members.length,
-      shortlistedCount: members.filter(
-        (member) => member.is_shortlisted
-      ).length,
+      shortlistedCount: members.filter((member) => member.is_shortlisted)
+        .length,
     };
   });
 
@@ -227,13 +207,10 @@ export default async function PlatformAdminPage() {
   // Complete student directory, including independent and
   // institution-affiliated students.
   const studentDirectory = students.map((student) => {
-    const studentMemberships =
-      membershipsByStudent.get(student.id) || [];
+    const studentMemberships = membershipsByStudent.get(student.id) || [];
 
     const affiliations = studentMemberships.map((membership) => {
-      const institution: any = institutionById.get(
-        membership.institution_id
-      );
+      const institution: any = institutionById.get(membership.institution_id);
 
       return {
         name: institution?.name || "Unknown institution",
@@ -256,15 +233,15 @@ export default async function PlatformAdminPage() {
   });
 
   const independentStudents = studentDirectory.filter(
-    (student) => student.affiliations.length === 0
+    (student) => student.affiliations.length === 0,
   );
 
   const institutionStudents = studentDirectory.filter(
-    (student) => student.affiliations.length > 0
+    (student) => student.affiliations.length > 0,
   );
 
   const shortlistedMembers = memberships.filter(
-    (membership) => membership.is_shortlisted
+    (membership) => membership.is_shortlisted,
   ).length;
 
   const stats = [
@@ -291,13 +268,11 @@ export default async function PlatformAdminPage() {
       <div className="workspace-content">
         <div className="page-heading">
           <div>
-            <span className="eyebrow">
-              DYNAMIC SKILL-CAST / ADMINISTRATION
-            </span>
+            <span className="eyebrow">DYNAMIC SKILL-CAST / ADMINISTRATION</span>
             <h1>Platform overview.</h1>
             <p>
-              Monitor users, institutions, recruitment activity and
-              platform performance.
+              Monitor users, institutions, recruitment activity and platform
+              performance.
             </p>
           </div>
         </div>
@@ -321,6 +296,11 @@ export default async function PlatformAdminPage() {
           <AdminApprovals />
         </div>
 
+        {/* COLLEGE / RECRUITER PROFILE CHANGE APPROVALS */}
+        <div id="profile-change-requests" style={{ marginTop: "24px" }}>
+          <AdminProfileChangeRequests />
+        </div>
+
         {/* USER MANAGEMENT */}
         <div id="users" style={{ marginTop: "24px" }}>
           <AdminUsers />
@@ -330,13 +310,11 @@ export default async function PlatformAdminPage() {
         <section className="content-card" id="network">
           <div className="card-heading">
             <div>
-              <span className="eyebrow">
-                PLATFORM-WIDE DIRECTORY
-              </span>
+              <span className="eyebrow">PLATFORM-WIDE DIRECTORY</span>
               <h2>DSC Network</h2>
               <p>
-                Complete overview of every registered college,
-                recruiter and student on Dynamic Skill-Cast.
+                Complete overview of every registered college, recruiter and
+                student on Dynamic Skill-Cast.
               </p>
             </div>
           </div>
@@ -431,9 +409,7 @@ export default async function PlatformAdminPage() {
               <div>
                 <span className="eyebrow">HIRING NETWORK</span>
                 <h2>Registered recruiters</h2>
-                <p>
-                  {recruiterDirectory.length} recruiter accounts on DSC
-                </p>
+                <p>{recruiterDirectory.length} recruiter accounts on DSC</p>
               </div>
             </div>
 
@@ -457,7 +433,9 @@ export default async function PlatformAdminPage() {
                   <tbody>
                     {recruiterDirectory.map((recruiter) => (
                       <tr key={recruiter.id}>
-                        <td><b>{recruiter.name}</b></td>
+                        <td>
+                          <b>{recruiter.name}</b>
+                        </td>
                         <td>{recruiter.email || "—"}</td>
                         <td>{recruiter.headline || "—"}</td>
                         <td>{recruiter.totalJobs}</td>
@@ -482,8 +460,8 @@ export default async function PlatformAdminPage() {
                 <span className="eyebrow">INDEPENDENT TALENT</span>
                 <h2>Independent students</h2>
                 <p>
-                  Students who have not joined an institution through
-                  an invitation code.
+                  Students who have not joined an institution through an
+                  invitation code.
                 </p>
               </div>
             </div>
@@ -536,8 +514,8 @@ export default async function PlatformAdminPage() {
                 <span className="eyebrow">INSTITUTION TALENT</span>
                 <h2>Institution-affiliated students</h2>
                 <p>
-                  Students who joined a college / TPO using an
-                  institution invitation code.
+                  Students who joined a college / TPO using an institution
+                  invitation code.
                 </p>
               </div>
             </div>
